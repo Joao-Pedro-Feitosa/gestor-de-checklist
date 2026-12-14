@@ -1,0 +1,103 @@
+# Cartao branco de acesso (Inicio e Administracao): icone roxo sobre lilas, titulo, descricao e seta.
+# Entradas: Titulo, Descricao, IconeUri (data URI do SVG). Evento: AoSelecionar
+ComponentDefinitions:
+  cmpCartaoMenu:
+    DefinitionType: CanvasComponent
+    CustomProperties:
+      Titulo:
+        PropertyKind: Input
+        DataType: Text
+        Default: ="Título"
+      Descricao:
+        PropertyKind: Input
+        DataType: Text
+        Default: =""
+      IconeUri:
+        PropertyKind: Input
+        DataType: Text
+        Default: =""
+      AoSelecionar:
+        PropertyKind: Event
+        ReturnType: None
+        Default: =false
+    Properties:
+      Width: =320
+      Height: =88
+    Children:
+      - btnCartaoFundo:
+          Control: Classic/Button
+          Properties:
+            Text: =""
+            X: =0
+            Y: =0
+            Width: =Parent.Width
+            Height: =Parent.Height
+            Fill: =Color.White
+            HoverFill: =ColorValue("#FBF7FB")
+            PressedFill: =ColorValue("#F1E6F1")
+            BorderColor: =ColorValue("#E1DFDD")
+            HoverBorderColor: =ColorValue("#762678")
+            BorderThickness: =1
+            RadiusTopLeft: =10
+            RadiusTopRight: =10
+            RadiusBottomLeft: =10
+            RadiusBottomRight: =10
+            AccessibleLabel: =cmpCartaoMenu.Titulo
+            OnSelect: =cmpCartaoMenu.AoSelecionar()
+      - recCartaoIcone:
+          Control: Rectangle
+          Properties:
+            X: =16
+            Y: =(Parent.Height - Self.Height) / 2
+            Width: =48
+            Height: =48
+            Fill: =ColorValue("#F1E6F1")
+            RadiusTopLeft: =12
+            RadiusTopRight: =12
+            RadiusBottomLeft: =12
+            RadiusBottomRight: =12
+            DisplayMode: =DisplayMode.View
+      - imgCartaoIcone:
+          Control: Image
+          Properties:
+            Image: =cmpCartaoMenu.IconeUri
+            X: =recCartaoIcone.X + 12
+            Y: =recCartaoIcone.Y + 12
+            Width: =24
+            Height: =24
+            DisplayMode: =DisplayMode.View
+      - lblCartaoTitulo:
+          Control: Label
+          Properties:
+            Text: =cmpCartaoMenu.Titulo
+            X: =80
+            Y: =If(IsBlank(cmpCartaoMenu.Descricao), (Parent.Height - Self.Height) / 2, Parent.Height / 2 - 26)
+            Width: =Parent.Width - 120
+            Height: =26
+            Font: =Font.'Segoe UI'
+            FontWeight: =FontWeight.Semibold
+            Size: =13
+            Color: =ColorValue("#252423")
+            DisplayMode: =DisplayMode.View
+      - lblCartaoDescricao:
+          Control: Label
+          Properties:
+            Text: =cmpCartaoMenu.Descricao
+            X: =80
+            Y: =Parent.Height / 2
+            Width: =Parent.Width - 120
+            Height: =22
+            Font: =Font.'Segoe UI'
+            Size: =11
+            Color: =ColorValue("#605E5C")
+            DisplayMode: =DisplayMode.View
+      - icoCartaoSeta:
+          Control: Classic/Icon
+          Properties:
+            Icon: =Icon.ChevronRight
+            X: =Parent.Width - 36
+            Y: =(Parent.Height - Self.Height) / 2
+            Width: =20
+            Height: =20
+            Color: =ColorValue("#762678")
+            DisplayMode: =DisplayMode.View

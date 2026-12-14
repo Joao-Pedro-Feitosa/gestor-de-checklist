@@ -1,0 +1,281 @@
+# Selecao de unidade: um cartao por unidade com status do periodo atual da categoria,
+# data/hora da ultima inspecao, pendencias abertas e seta.
+Screens:
+  scrUnidades:
+    Properties:
+      Fill: =nfCorFundo
+      OnVisible: |-
+        =Set(varCarregando, true);
+        Concurrent(
+            // Inspecoes da janela atual (todas as consultas usam colunas indexadas e sao delegaveis)
+            ClearCollect(colInspPeriodo, Filter(Inspecoes, CategoriaID = varCategoria.ID && Periodo = nfPeriodoAtual)),
+            ClearCollect(colInspRecentes, Filter(Inspecoes, CategoriaID = varCategoria.ID && DataEnvio >= DateAdd(Today(), -180, TimeUnit.Days))),
+            ClearCollect(colOcorAbertas, Filter(Ocorrencias, CategoriaID = varCategoria.ID && (Status.Value = "Aberta" || Status.Value = "Em andamento")))
+        );
+        ClearCollect(
+            colCartoesUnidades,
+            ForAll(
+                colUnidades As u,
+                With(
+                    {
+                        env: First(SortByColumns(Filter(colInspPeriodo, UnidadeID = u.ID && (Status.Value = "Concluído" || Status.Value = "Com problema")), "DataEnvio", SortOrder.Descending)),
+                        rasc: LookUp(colInspPeriodo, UnidadeID = u.ID && Status.Value = "Em andamento"),
+                        ult: First(SortByColumns(Filter(colInspRecentes, UnidadeID = u.ID && !IsBlank(DataEnvio)), "DataEnvio", SortOrder.Descending))
+                    },
+                    {
+                        ID: u.ID,
+                        Nome: u.Title,
+                        Localizacao: u.Localizacao,
+                        Status: If(!IsBlank(env), env.Status.Value, !IsBlank(rasc), "Em andamento", "Pendente"),
+                        Detalhe: If(
+                            !IsBlank(env), If(env.Status.Value = "Concluído", "Checklist realizado sem problemas", Text(env.QtdNaoConformes) & " item(ns) com problema"),
+                            !IsBlank(rasc), "Em andamento por " & rasc.ResponsavelNome,
+                            "Sem checklist enviado neste período"
+                        ),
+                        UltimaData: ult.DataEnvio,
+                        UltimoResponsavel: ult.ResponsavelNome,
+                        Pendencias: CountRows(Filter(colOcorAbertas, UnidadeID = u.ID))
+                    }
+                )
+            )
+        );
+        Set(varCarregando, false)
+    Children:
+      - hdrUnidades:
+          Control: CanvasComponent
+          ComponentName: cmpCabecalho
+          Properties:
+            X: =0
+            Y: =0
+            Width: =Parent.Width
+            Height: =64
+            Titulo: =varCategoria.Title
+            Subtitulo: ="Selecione a unidade"
+            NomeUsuario: =nfNomeUsuario
+            FotoUsuario: =varFotoUsuario
+            MostrarVoltar: =true
+            AoVoltar: =Navigate(scrInicio, ScreenTransition.UnCover)
+      - conUnidades:
+          Control: GroupContainer
+          Variant: AutoLayout
+          Properties:
+            X: =0
+            Y: =64
+            Width: =Parent.Width
+            Height: =Parent.Height - 64
+            LayoutDirection: =LayoutDirection.Vertical
+            LayoutGap: =10
+            PaddingTop: =16
+            PaddingBottom: =24
+            PaddingLeft: =(Parent.Width - nfLargura) / 2
+            PaddingRight: =(Parent.Width - nfLargura) / 2
+            LayoutOverflowY: =LayoutOverflow.Scroll
+            Fill: =nfCorFundo
+          Children:
+            - lblPeriodo:
+                Control: Label
+                Properties:
+                  Text: |-
+                    ="Período atual: " & If(varCategoria.PeriodicidadeDias = 1, Text(DateValue(nfPeriodoAtual), "dd/mm/yyyy"), Text(DateValue(nfPeriodoAtual), "dd/mm") & " a " & Text(nfPeriodoFim, "dd/mm/yyyy")) & "  ·  " & If(varCategoria.PeriodicidadeDias = 1, "checklist diário", "a cada " & varCategoria.PeriodicidadeDias & " dias")
+                  Height: =28
+                  FillPortions: =0
+                  AlignInContainer: =AlignInContainer.Stretch
+                  Font: =nfFonte
+                  Size: =12
+                  Color: =nfCorTextoSec
+            # Legenda de cores
+            - galLegenda:
+                Control: Gallery
+                Variant: Horizontal
+                Properties:
+                  Items: =nfStatusSolido
+                  TemplateSize: =130
+                  TemplatePadding: =0
+                  Height: =28
+                  FillPortions: =0
+                  AlignInContainer: =AlignInContainer.Stretch
+                  ShowScrollbar: =false
+                  ShowNavigation: =false
+                Children:
+                  - cirLegenda:
+                      Control: Circle
+                      Properties:
+                        X: =0
+                        Y: =9
+                        Width: =10
+                        Height: =10
+                        Fill: =ThisItem.Cor
+                  - lblLegenda:
+                      Control: Label
+                      Properties:
+                        Text: =ThisItem.Status
+                        X: =16
+                        Y: =0
+                        Width: =Parent.TemplateWidth - 16
+                        Height: =28
+                        Font: =nfFonte
+                        Size: =11
+                        Color: =nfCorTextoSec
+            - lblCarregando:
+                Control: Label
+                Properties:
+                  Text: ="Carregando status..."
+                  Visible: =varCarregando
+                  Height: =If(varCarregando, 28, 0)
+                  FillPortions: =0
+                  AlignInContainer: =AlignInContainer.Stretch
+                  Font: =nfFonte
+                  Size: =11
+                  Italic: =true
+                  Color: =nfCorTextoSec
+            - galUnidades:
+                Control: Gallery
+                Variant: Vertical
+                Properties:
+                  Items: =colCartoesUnidades
+                  WrapCount: =nfColunas
+                  TemplateSize: =132
+                  TemplatePadding: =6
+                  Height: =RoundUp(CountRows(colCartoesUnidades) / nfColunas, 0) * 132 + 8
+                  FillPortions: =0
+                  AlignInContainer: =AlignInContainer.Stretch
+                  ShowScrollbar: =false
+                  OnSelect: |-
+                    =Set(varUnidade, LookUp(colUnidades, ID = ThisItem.ID));
+                    With(
+                        {r: LookUp(Inspecoes, UnidadeID = ThisItem.ID && CategoriaID = varCategoria.ID && Status.Value = "Em andamento")},
+                        If(
+                            IsBlank(r),
+                                Set(varInspecao, Blank());
+                                Set(varPrepararChecklist, true);
+                                Navigate(scrChecklist, ScreenTransition.Cover),
+                            Lower(r.ResponsavelEmail) = nfEmail,
+                                Set(varInspecao, r);
+                                Set(varPrepararChecklist, true);
+                                Notify("Continuando o rascunho iniciado em " & Text(r.DataInicio, "dd/mm hh:mm") & ".", NotificationType.Information);
+                                Navigate(scrChecklist, ScreenTransition.Cover),
+                            Notify("Já existe um checklist em andamento nesta unidade, iniciado por " & r.ResponsavelNome & ". Aguarde o envio ou peça à administração para cancelá-lo.", NotificationType.Warning)
+                        )
+                    )
+                Children:
+                  - btnUnidadeFundo:
+                      Control: Classic/Button
+                      Properties:
+                        Text: =""
+                        X: =0
+                        Y: =0
+                        Width: =Parent.TemplateWidth
+                        Height: =Parent.TemplateHeight
+                        Fill: =Color.White
+                        HoverFill: =ColorValue("#FBF7FB")
+                        PressedFill: =nfCorLilas
+                        BorderColor: =nfCorBorda
+                        HoverBorderColor: =nfCorPrimaria
+                        BorderThickness: =1
+                        RadiusTopLeft: =nfRaio
+                        RadiusTopRight: =nfRaio
+                        RadiusBottomLeft: =nfRaio
+                        RadiusBottomRight: =nfRaio
+                        AccessibleLabel: =ThisItem.Nome & ", " & ThisItem.Status
+                        OnSelect: =Select(Parent)
+                  - recUnidadeFaixa:
+                      Control: Rectangle
+                      Properties:
+                        X: =0
+                        Y: =12
+                        Width: =4
+                        Height: =Parent.TemplateHeight - 24
+                        Fill: =LookUp(nfStatusSolido, Status = ThisItem.Status).Cor
+                        DisplayMode: =DisplayMode.View
+                  - recUnidadeIcone:
+                      Control: Rectangle
+                      Properties:
+                        X: =16
+                        Y: =16
+                        Width: =44
+                        Height: =44
+                        Fill: =nfCorLilas
+                        RadiusTopLeft: =12
+                        RadiusTopRight: =12
+                        RadiusBottomLeft: =12
+                        RadiusBottomRight: =12
+                        DisplayMode: =DisplayMode.View
+                  - imgUnidadeIcone:
+                      Control: Image
+                      Properties:
+                        Image: =LookUp(nfIconesUri, Chave = "local").Uri
+                        X: =26
+                        Y: =26
+                        Width: =24
+                        Height: =24
+                        DisplayMode: =DisplayMode.View
+                  - lblUnidadeNome:
+                      Control: Label
+                      Properties:
+                        Text: =ThisItem.Nome
+                        X: =72
+                        Y: =14
+                        Width: =Parent.TemplateWidth - 72 - 150
+                        Height: =28
+                        Font: =nfFonte
+                        FontWeight: =FontWeight.Semibold
+                        Size: =14
+                        Color: =nfCorTexto
+                        DisplayMode: =DisplayMode.View
+                  - selUnidadeStatus:
+                      Control: CanvasComponent
+                      ComponentName: cmpSeloStatus
+                      Properties:
+                        X: =Parent.TemplateWidth - Self.Width - 40
+                        Y: =16
+                        Width: =112
+                        Height: =24
+                        Status: =ThisItem.Status
+                  - icoUnidadeSeta:
+                      Control: Classic/Icon
+                      Properties:
+                        Icon: =Icon.ChevronRight
+                        X: =Parent.TemplateWidth - 32
+                        Y: =(Parent.TemplateHeight - Self.Height) / 2
+                        Width: =20
+                        Height: =20
+                        Color: =nfCorPrimaria
+                        DisplayMode: =DisplayMode.View
+                  - lblUnidadeDetalhe:
+                      Control: Label
+                      Properties:
+                        Text: =ThisItem.Detalhe
+                        X: =72
+                        Y: =42
+                        Width: =Parent.TemplateWidth - 72 - 40
+                        Height: =22
+                        Font: =nfFonte
+                        Size: =11
+                        Color: =nfCorTextoSec
+                        DisplayMode: =DisplayMode.View
+                  - lblUnidadeUltima:
+                      Control: Label
+                      Properties:
+                        Text: |-
+                          =If(IsBlank(ThisItem.UltimaData), "Nenhuma inspeção registrada", "Última inspeção: " & Text(ThisItem.UltimaData, "dd/mm/yyyy hh:mm") & " · " & ThisItem.UltimoResponsavel)
+                        X: =16
+                        Y: =Parent.TemplateHeight - 52
+                        Width: =Parent.TemplateWidth - 56
+                        Height: =20
+                        Font: =nfFonte
+                        Size: =10
+                        Color: =nfCorTextoSec
+                        DisplayMode: =DisplayMode.View
+                  - lblUnidadePendencias:
+                      Control: Label
+                      Properties:
+                        Text: =If(ThisItem.Pendencias = 0, "Sem pendências abertas", ThisItem.Pendencias & If(ThisItem.Pendencias = 1, " pendência aberta", " pendências abertas"))
+                        X: =16
+                        Y: =Parent.TemplateHeight - 30
+                        Width: =Parent.TemplateWidth - 56
+                        Height: =20
+                        Font: =nfFonte
+                        FontWeight: =If(ThisItem.Pendencias > 0, FontWeight.Semibold, FontWeight.Normal)
+                        Size: =10
+                        Color: =If(ThisItem.Pendencias > 0, ColorValue("#C62828"), nfCorTextoSec)
+                        DisplayMode: =DisplayMode.View

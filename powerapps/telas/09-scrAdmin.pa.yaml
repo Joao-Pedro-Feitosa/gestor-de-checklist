@@ -1,0 +1,253 @@
+# Painel da Administracao (acesso restrito ao perfil Administrador).
+Screens:
+  scrAdmin:
+    Properties:
+      Fill: =nfCorFundo
+      OnVisible: |-
+        =If(
+            !nfEhAdmin,
+            Notify("Acesso restrito à administração.", NotificationType.Warning); Navigate(scrInicio, ScreenTransition.None),
+            Concurrent(
+                ClearCollect(colAdmInsp30, Filter(Inspecoes, DataInicio >= DateAdd(Today(), -30, TimeUnit.Days))),
+                ClearCollect(colAdmOcAbertas, Filter(Ocorrencias, Status.Value = "Aberta" || Status.Value = "Em andamento"))
+            );
+            // Unidade x categoria sem checklist enviado na janela atual de cada categoria
+            ClearCollect(
+                colAdmPendentes,
+                Filter(
+                    Ungroup(
+                        ForAll(
+                            colCategorias As c,
+                            {
+                                Itens: With(
+                                    {per: Text(DateAdd(c.DataBasePeriodo, c.PeriodicidadeDias * RoundDown(DateDiff(c.DataBasePeriodo, Today(), TimeUnit.Days) / c.PeriodicidadeDias, 0), TimeUnit.Days), "yyyy-mm-dd")},
+                                    ForAll(
+                                        colUnidades As u,
+                                        {
+                                            Categoria: c.Title,
+                                            Unidade: u.Title,
+                                            Pendente: IsBlank(LookUp(colAdmInsp30, CategoriaID = c.ID && UnidadeID = u.ID && Periodo = per && (Status.Value = "Concluído" || Status.Value = "Com problema")))
+                                        }
+                                    )
+                                )
+                            }
+                        ),
+                        Itens
+                    ),
+                    Pendente
+                )
+            )
+        )
+    Children:
+      - hdrAdmin:
+          Control: CanvasComponent
+          ComponentName: cmpCabecalho
+          Properties:
+            X: =0
+            Y: =0
+            Width: =Parent.Width
+            Height: =64
+            Titulo: ="Administração"
+            NomeUsuario: =nfNomeUsuario
+            FotoUsuario: =varFotoUsuario
+            MostrarVoltar: =true
+            AoVoltar: =Navigate(scrInicio, ScreenTransition.UnCover)
+      - conAdmin:
+          Control: GroupContainer
+          Variant: AutoLayout
+          Properties:
+            X: =0
+            Y: =64
+            Width: =Parent.Width
+            Height: =Parent.Height - 64
+            LayoutDirection: =LayoutDirection.Vertical
+            LayoutGap: =12
+            PaddingTop: =16
+            PaddingBottom: =24
+            PaddingLeft: =(Parent.Width - nfLargura) / 2
+            PaddingRight: =(Parent.Width - nfLargura) / 2
+            LayoutOverflowY: =LayoutOverflow.Scroll
+            Fill: =nfCorFundo
+          Children:
+            - conAdmIndicadores:
+                Control: GroupContainer
+                Variant: AutoLayout
+                Properties:
+                  LayoutDirection: =LayoutDirection.Horizontal
+                  LayoutWrap: =true
+                  LayoutGap: =12
+                  Height: =If(App.Width >= 640, 88, 188)
+                  FillPortions: =0
+                  AlignInContainer: =AlignInContainer.Stretch
+                Children:
+                  - cntAdmInsp:
+                      Control: CanvasComponent
+                      ComponentName: cmpContador
+                      Properties:
+                        Width: =If(App.Width >= 640, (nfLargura - 36) / 4, (nfLargura - 12) / 2)
+                        Height: =88
+                        Rotulo: ="Inspeções em 30 dias"
+                        Valor: =CountRows(colAdmInsp30)
+                        Cor: =nfCorPrimaria
+                  - cntAdmProblema:
+                      Control: CanvasComponent
+                      ComponentName: cmpContador
+                      Properties:
+                        Width: =cntAdmInsp.Width
+                        Height: =88
+                        Rotulo: ="Com problema em 30 dias"
+                        Valor: =CountIf(colAdmInsp30, Status.Value = "Com problema")
+                        Cor: =ColorValue("#C62828")
+                  - cntAdmPend:
+                      Control: CanvasComponent
+                      ComponentName: cmpContador
+                      Properties:
+                        Width: =cntAdmInsp.Width
+                        Height: =88
+                        Rotulo: ="Pendentes no período"
+                        Valor: =CountRows(colAdmPendentes)
+                        Cor: =ColorValue("#6E6C6A")
+                  - cntAdmOc:
+                      Control: CanvasComponent
+                      ComponentName: cmpContador
+                      Properties:
+                        Width: =cntAdmInsp.Width
+                        Height: =88
+                        Rotulo: ="Ocorrências abertas"
+                        Valor: =CountRows(colAdmOcAbertas)
+                        Cor: =ColorValue("#8A6100")
+            - lblAdmGerenciar:
+                Control: Label
+                Properties:
+                  Text: ="GERENCIAR"
+                  Height: =32
+                  FillPortions: =0
+                  AlignInContainer: =AlignInContainer.Stretch
+                  VerticalAlign: =VerticalAlign.Bottom
+                  Font: =nfFonte
+                  FontWeight: =FontWeight.Semibold
+                  Size: =11
+                  Color: =nfCorPrimaria
+            - galAdmMenu:
+                Control: Gallery
+                Variant: Vertical
+                Properties:
+                  Items: |-
+                    =Table(
+                        {Chave: "unidades",    Icone: "unidades",    Titulo: "Unidades",                Descricao: "Cadastrar, editar e desativar"},
+                        {Chave: "categorias",  Icone: "tv",          Titulo: "Categorias",              Descricao: "Tipos de checklist e periodicidade"},
+                        {Chave: "perguntas",   Icone: "historico",   Titulo: "Perguntas",               Descricao: "Itens, grupos, ordem e obrigatoriedade"},
+                        {Chave: "usuarios",    Icone: "usuarios",    Titulo: "Usuários e permissões",   Descricao: "Perfis de acesso e responsáveis"},
+                        {Chave: "config",      Icone: "admin",       Titulo: "Configurações",           Descricao: "Alertas, prazos e limites"},
+                        {Chave: "inspecoes",   Icone: "historico",   Titulo: "Todos os checklists",     Descricao: "Consultar inspeções de todas as unidades"},
+                        {Chave: "ocorrencias", Icone: "ocorrencias", Titulo: "Problemas identificados", Descricao: "Acompanhar ocorrências"}
+                    )
+                  WrapCount: =nfColunas
+                  TemplateSize: =100
+                  TemplatePadding: =6
+                  Height: =RoundUp(7 / nfColunas, 0) * 100 + 8
+                  FillPortions: =0
+                  AlignInContainer: =AlignInContainer.Stretch
+                  ShowScrollbar: =false
+                Children:
+                  - crdAdm:
+                      Control: CanvasComponent
+                      ComponentName: cmpCartaoMenu
+                      Properties:
+                        X: =0
+                        Y: =0
+                        Width: =Parent.TemplateWidth
+                        Height: =Parent.TemplateHeight
+                        Titulo: =ThisItem.Titulo
+                        Descricao: =ThisItem.Descricao
+                        IconeUri: =LookUp(nfIconesUri, Chave = ThisItem.Icone).Uri
+                        AoSelecionar: |-
+                          =Switch(
+                              ThisItem.Chave,
+                              "unidades", Set(varAbaAdmin, "Unidades"); Navigate(scrAdminCadastros, ScreenTransition.Cover),
+                              "categorias", Set(varAbaAdmin, "Categorias"); Navigate(scrAdminCadastros, ScreenTransition.Cover),
+                              "perguntas", Set(varAbaAdmin, "Perguntas"); Navigate(scrAdminCadastros, ScreenTransition.Cover),
+                              "usuarios", Set(varAbaUsuarios, "Usuários"); Navigate(scrAdminUsuarios, ScreenTransition.Cover),
+                              "config", Set(varAbaUsuarios, "Configurações"); Navigate(scrAdminUsuarios, ScreenTransition.Cover),
+                              "inspecoes", Navigate(scrHistorico, ScreenTransition.Cover),
+                              "ocorrencias", Navigate(scrOcorrencias, ScreenTransition.Cover)
+                          )
+            - lblAdmPendentes:
+                Control: Label
+                Properties:
+                  Text: ="PENDENTES NO PERÍODO ATUAL (" & CountRows(colAdmPendentes) & ")"
+                  Height: =32
+                  FillPortions: =0
+                  AlignInContainer: =AlignInContainer.Stretch
+                  VerticalAlign: =VerticalAlign.Bottom
+                  Font: =nfFonte
+                  FontWeight: =FontWeight.Semibold
+                  Size: =11
+                  Color: =nfCorPrimaria
+            - galAdmPendentes:
+                Control: Gallery
+                Variant: Vertical
+                Properties:
+                  Items: =SortByColumns(colAdmPendentes, "Categoria", SortOrder.Ascending, "Unidade", SortOrder.Ascending)
+                  WrapCount: =nfColunas
+                  TemplateSize: =44
+                  TemplatePadding: =3
+                  Height: =RoundUp(CountRows(colAdmPendentes) / nfColunas, 0) * 44 + 6
+                  FillPortions: =0
+                  AlignInContainer: =AlignInContainer.Stretch
+                  ShowScrollbar: =false
+                Children:
+                  - lblAdmPend:
+                      Control: Label
+                      Properties:
+                        Text: =ThisItem.Unidade & "  ·  " & ThisItem.Categoria
+                        X: =0
+                        Y: =0
+                        Width: =Parent.TemplateWidth
+                        Height: =Parent.TemplateHeight - 4
+                        PaddingLeft: =12
+                        Font: =nfFonte
+                        Size: =11
+                        Color: =nfCorTexto
+                        Fill: =Color.White
+                        BorderColor: =nfCorBorda
+                        BorderThickness: =1
+            - lblAdmResp:
+                Control: Label
+                Properties:
+                  Text: ="RESPONSÁVEIS PELAS INSPEÇÕES (30 DIAS)"
+                  Height: =32
+                  FillPortions: =0
+                  AlignInContainer: =AlignInContainer.Stretch
+                  VerticalAlign: =VerticalAlign.Bottom
+                  Font: =nfFonte
+                  FontWeight: =FontWeight.Semibold
+                  Size: =11
+                  Color: =nfCorPrimaria
+            - galAdmResp:
+                Control: Gallery
+                Variant: Vertical
+                Properties:
+                  Items: =SortByColumns(AddColumns(GroupBy(colAdmInsp30, ResponsavelNome, Itens), Qtd, CountRows(Itens), Problemas, Sum(Itens, QtdNaoConformes), Ultima, Max(Itens, DataInicio)), "Qtd", SortOrder.Descending)
+                  TemplateSize: =44
+                  TemplatePadding: =3
+                  Height: =CountRows(Self.AllItems) * 44 + 6
+                  FillPortions: =0
+                  AlignInContainer: =AlignInContainer.Stretch
+                  ShowScrollbar: =false
+                Children:
+                  - lblAdmRespLinha:
+                      Control: Label
+                      Properties:
+                        Text: =ThisItem.ResponsavelNome & "  ·  " & ThisItem.Qtd & " inspeção(ões)  ·  " & ThisItem.Problemas & " problema(s)  ·  última em " & Text(ThisItem.Ultima, "dd/mm/yyyy")
+                        X: =0
+                        Y: =0
+                        Width: =Parent.TemplateWidth
+                        Height: =Parent.TemplateHeight - 4
+                        PaddingLeft: =12
+                        Font: =nfFonte
+                        Size: =11
+                        Color: =nfCorTexto
+                        Fill: =Color.White
+                        BorderColor: =nfCorBorda
+                        BorderThickness: =1

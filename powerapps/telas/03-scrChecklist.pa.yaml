@@ -1,0 +1,516 @@
+# Execucao do checklist: perguntas por grupo (abas), Conforme / Nao conforme / Nao se aplica,
+# observacao, fotos para nao conformidades, salvar rascunho e revisar.
+Screens:
+  scrChecklist:
+    Properties:
+      Fill: =nfCorFundo
+      OnVisible: |-
+        =If(
+            varPrepararChecklist,
+            Set(varPrepararChecklist, false);
+            Set(varMostrarErros, false);
+            Clear(colFotos);
+            // Perguntas ativas da categoria, na ordem definida pela administracao
+            ClearCollect(
+                colRespostas,
+                ForAll(
+                    SortByColumns(Filter(colPerguntas, CategoriaID = varCategoria.ID), "Ordem", SortOrder.Ascending) As p,
+                    {
+                        PerguntaID: p.ID, PerguntaTexto: p.Title, Grupo: Coalesce(p.Grupo, "Geral"), Ordem: p.Ordem,
+                        Obrigatoria: p.Obrigatoria, PermiteFoto: p.PermiteFoto, FotoObrigatoriaNC: p.FotoObrigatoriaNC,
+                        TextoAjuda: Coalesce(p.TextoAjuda, ""), Resposta: "", Observacao: "", FotosSalvas: 0
+                    }
+                )
+            );
+            // Rascunho existente: recupera respostas ja gravadas
+            If(
+                IsBlank(varInspecao),
+                Clear(colRespSalvas),
+                ClearCollect(colRespSalvas, Filter(Respostas, InspecaoID = varInspecao.ID));
+                ForAll(
+                    colRespSalvas As s,
+                    UpdateIf(colRespostas, PerguntaID = s.PerguntaID, {Resposta: s.Resposta.Value, Observacao: Coalesce(s.Observacao, ""), FotosSalvas: Coalesce(s.QtdEvidencias, 0)})
+                )
+            );
+            Set(varGrupo, First(nfGrupos).Grupo)
+        )
+    Children:
+      - hdrChecklist:
+          Control: CanvasComponent
+          ComponentName: cmpCabecalho
+          Properties:
+            X: =0
+            Y: =0
+            Width: =Parent.Width
+            Height: =64
+            Titulo: =varCategoria.Title
+            Subtitulo: =varUnidade.Title & If(IsBlank(varInspecao), "  ·  novo checklist", "  ·  " & varInspecao.Title)
+            NomeUsuario: =nfNomeUsuario
+            FotoUsuario: =varFotoUsuario
+            MostrarVoltar: =true
+            AoVoltar: =If(nfQtdRespondidas = 0 && IsBlank(varInspecao), Navigate(scrUnidades, ScreenTransition.UnCover), Set(varConfirmarSaida, true))
+      # Progresso
+      - lblProgresso:
+          Control: Label
+          Properties:
+            Text: =nfQtdRespondidas & " de " & nfQtdPerguntas & " itens respondidos" & If(nfQtdNaoConformes > 0, "  ·  " & nfQtdNaoConformes & " não conforme(s)", "")
+            X: =(Parent.Width - nfLargura) / 2
+            Y: =72
+            Width: =nfLargura
+            Height: =24
+            Font: =nfFonte
+            Size: =11
+            Color: =nfCorTextoSec
+      - recProgressoFundo:
+          Control: Rectangle
+          Properties:
+            X: =lblProgresso.X
+            Y: =98
+            Width: =nfLargura
+            Height: =6
+            Fill: =ColorValue("#E1DFDD")
+      - recProgressoValor:
+          Control: Rectangle
+          Properties:
+            X: =lblProgresso.X
+            Y: =98
+            Width: =If(nfQtdPerguntas = 0, 0, nfLargura * nfQtdRespondidas / nfQtdPerguntas)
+            Height: =6
+            Fill: =nfCorPrimaria
+      # Abas de grupos
+      - galGrupos:
+          Control: Gallery
+          Variant: Horizontal
+          Properties:
+            Items: =nfGrupos
+            X: =lblProgresso.X
+            Y: =112
+            Width: =nfLargura
+            Height: =44
+            TemplateSize: =Max(150, nfLargura / Max(1, CountRows(nfGrupos)))
+            TemplatePadding: =3
+            ShowScrollbar: =false
+            ShowNavigation: =true
+            OnSelect: =Set(varGrupo, ThisItem.Grupo)
+          Children:
+            - btnGrupo:
+                Control: Classic/Button
+                Properties:
+                  Text: =ThisItem.Grupo & "  " & ThisItem.Respondidas & "/" & ThisItem.Total
+                  X: =0
+                  Y: =0
+                  Width: =Parent.TemplateWidth
+                  Height: =Parent.TemplateHeight
+                  Font: =nfFonte
+                  Size: =11
+                  Fill: =If(ThisItem.Grupo = varGrupo, nfCorPrimaria, Color.White)
+                  Color: =If(ThisItem.Grupo = varGrupo, Color.White, nfCorPrimaria)
+                  HoverFill: =If(ThisItem.Grupo = varGrupo, nfCorPrimariaEscura, nfCorLilas)
+                  HoverColor: =Self.Color
+                  BorderColor: =If(ThisItem.ComProblema > 0, ColorValue("#C62828"), nfCorPrimaria)
+                  BorderThickness: =1
+                  RadiusTopLeft: =18
+                  RadiusTopRight: =18
+                  RadiusBottomLeft: =18
+                  RadiusBottomRight: =18
+                  OnSelect: =Select(Parent)
+      # Perguntas do grupo selecionado
+      - galPerguntas:
+          Control: Gallery
+          Variant: Vertical
+          Properties:
+            Items: =SortByColumns(Filter(colRespostas, Grupo = varGrupo), "Ordem", SortOrder.Ascending)
+            X: =lblProgresso.X
+            Y: =164
+            Width: =nfLargura
+            Height: =Parent.Height - Self.Y - 72
+            TemplateSize: =If(App.Width < 640, 300, 262)
+            TemplatePadding: =6
+            ShowScrollbar: =true
+          Children:
+            - recPergFundo:
+                Control: Rectangle
+                Properties:
+                  X: =0
+                  Y: =0
+                  Width: =Parent.TemplateWidth
+                  Height: =Parent.TemplateHeight - 4
+                  Fill: =Color.White
+                  BorderColor: =If(varMostrarErros && (ThisItem.PerguntaID in nfPendentesObrig.PerguntaID || ThisItem.PerguntaID in nfNCInvalidas.PerguntaID), ColorValue("#C62828"), nfCorBorda)
+                  BorderThickness: =1
+                  RadiusTopLeft: =nfRaio
+                  RadiusTopRight: =nfRaio
+                  RadiusBottomLeft: =nfRaio
+                  RadiusBottomRight: =nfRaio
+            - lblPergTexto:
+                Control: Label
+                Properties:
+                  Text: =ThisItem.PerguntaTexto & If(ThisItem.Obrigatoria, " *", "")
+                  X: =16
+                  Y: =10
+                  Width: =Parent.TemplateWidth - 32
+                  Height: =If(App.Width < 640, 48, 30)
+                  VerticalAlign: =VerticalAlign.Top
+                  Font: =nfFonte
+                  FontWeight: =FontWeight.Semibold
+                  Size: =12
+                  Color: =nfCorTexto
+            - lblPergAjuda:
+                Control: Label
+                Properties:
+                  Text: =ThisItem.TextoAjuda
+                  Visible: =!IsBlank(ThisItem.TextoAjuda)
+                  X: =16
+                  Y: =lblPergTexto.Y + lblPergTexto.Height
+                  Width: =Parent.TemplateWidth - 32
+                  Height: =18
+                  Font: =nfFonte
+                  Size: =10
+                  Italic: =true
+                  Color: =nfCorTextoSec
+            - btnConforme:
+                Control: Classic/Button
+                Properties:
+                  Text: ="Conforme"
+                  X: =16
+                  Y: =lblPergTexto.Y + lblPergTexto.Height + 22
+                  Width: =(Parent.TemplateWidth - 32 - 16) / 3
+                  Height: =38
+                  Font: =nfFonte
+                  Size: =11
+                  Fill: =If(ThisItem.Resposta = "Conforme", ColorValue("#2E7D32"), Color.White)
+                  Color: =If(ThisItem.Resposta = "Conforme", Color.White, ColorValue("#2E7D32"))
+                  HoverFill: =If(ThisItem.Resposta = "Conforme", ColorValue("#1B5E20"), ColorValue("#E8F5E9"))
+                  HoverColor: =Self.Color
+                  BorderColor: =ColorValue("#2E7D32")
+                  BorderThickness: =1
+                  RadiusTopLeft: =6
+                  RadiusTopRight: =6
+                  RadiusBottomLeft: =6
+                  RadiusBottomRight: =6
+                  OnSelect: |-
+                    =Patch(colRespostas, ThisItem, {Resposta: "Conforme"});
+                    RemoveIf(colFotos, PerguntaID = ThisItem.PerguntaID && !Enviada)
+            - btnNaoConforme:
+                Control: Classic/Button
+                Properties:
+                  Text: ="Não conforme"
+                  X: =btnConforme.X + btnConforme.Width + 8
+                  Y: =btnConforme.Y
+                  Width: =btnConforme.Width
+                  Height: =38
+                  Font: =nfFonte
+                  Size: =11
+                  Fill: =If(ThisItem.Resposta = "Não conforme", ColorValue("#C62828"), Color.White)
+                  Color: =If(ThisItem.Resposta = "Não conforme", Color.White, ColorValue("#C62828"))
+                  HoverFill: =If(ThisItem.Resposta = "Não conforme", ColorValue("#8E1B1B"), ColorValue("#FDECEA"))
+                  HoverColor: =Self.Color
+                  BorderColor: =ColorValue("#C62828")
+                  BorderThickness: =1
+                  RadiusTopLeft: =6
+                  RadiusTopRight: =6
+                  RadiusBottomLeft: =6
+                  RadiusBottomRight: =6
+                  OnSelect: |-
+                    =Patch(colRespostas, ThisItem, {Resposta: "Não conforme"})
+            - btnNaoAplica:
+                Control: Classic/Button
+                Properties:
+                  Text: ="Não se aplica"
+                  X: =btnNaoConforme.X + btnNaoConforme.Width + 8
+                  Y: =btnConforme.Y
+                  Width: =btnConforme.Width
+                  Height: =38
+                  Font: =nfFonte
+                  Size: =11
+                  Fill: =If(ThisItem.Resposta = "Não se aplica", ColorValue("#6E6C6A"), Color.White)
+                  Color: =If(ThisItem.Resposta = "Não se aplica", Color.White, ColorValue("#6E6C6A"))
+                  HoverFill: =If(ThisItem.Resposta = "Não se aplica", ColorValue("#484644"), ColorValue("#EDEBE9"))
+                  HoverColor: =Self.Color
+                  BorderColor: =ColorValue("#8A8886")
+                  BorderThickness: =1
+                  RadiusTopLeft: =6
+                  RadiusTopRight: =6
+                  RadiusBottomLeft: =6
+                  RadiusBottomRight: =6
+                  OnSelect: |-
+                    =Patch(colRespostas, ThisItem, {Resposta: "Não se aplica"});
+                    RemoveIf(colFotos, PerguntaID = ThisItem.PerguntaID && !Enviada)
+            - txtPergObs:
+                Control: Classic/TextInput
+                Properties:
+                  Default: =ThisItem.Observacao
+                  HintText: =If(ThisItem.Resposta = "Não conforme", "Descreva o problema encontrado (obrigatório)", "Observação (opcional)")
+                  Mode: =TextMode.MultiLine
+                  X: =16
+                  Y: =btnConforme.Y + 48
+                  Width: =Parent.TemplateWidth - 32 - If(ThisItem.Resposta = "Não conforme" && ThisItem.PermiteFoto, 132, 0)
+                  Height: =64
+                  Font: =nfFonte
+                  Size: =11
+                  BorderColor: =If(ThisItem.Resposta = "Não conforme" && Len(Trim(Self.Text)) < nfMinObs, ColorValue("#C62828"), ColorValue("#C8C6C4"))
+                  FocusedBorderColor: =nfCorPrimaria
+                  RadiusTopLeft: =6
+                  RadiusTopRight: =6
+                  RadiusBottomLeft: =6
+                  RadiusBottomRight: =6
+                  DelayOutput: =true
+                  OnChange: |-
+                    =Patch(colRespostas, ThisItem, {Observacao: Self.Text})
+            # Botao de foto (somente quando "Nao conforme" e a pergunta permite)
+            - addFoto:
+                Control: AddMedia
+                Properties:
+                  X: =Parent.TemplateWidth - 16 - 120
+                  Y: =txtPergObs.Y
+                  Width: =120
+                  Height: =64
+                  Text: ="+ Foto"
+                  Font: =nfFonte
+                  Size: =11
+                  Fill: =nfCorLilas
+                  Color: =nfCorPrimaria
+                  BorderColor: =nfCorPrimaria
+                  BorderThickness: =1
+                  Visible: =ThisItem.Resposta = "Não conforme" && ThisItem.PermiteFoto
+                  DisplayMode: =If(ThisItem.FotosSalvas + CountRows(Filter(colFotos, PerguntaID = ThisItem.PerguntaID)) >= nfMaxFotos, DisplayMode.Disabled, DisplayMode.Edit)
+                  OnChange: |-
+                    =If(
+                        !IsBlank(Self.Media),
+                        Collect(colFotos, {PerguntaID: ThisItem.PerguntaID, Imagem: Self.Media, Nome: "P" & ThisItem.PerguntaID & "_" & Text(Now(), "yyyymmddhhmmss") & ".jpg", Enviada: false});
+                        Reset(Self)
+                    )
+            # Miniaturas das fotos anexadas nesta sessao
+            - galFotos:
+                Control: Gallery
+                Variant: Horizontal
+                Properties:
+                  Items: =Filter(colFotos, PerguntaID = ThisItem.PerguntaID)
+                  X: =16
+                  Y: =txtPergObs.Y + txtPergObs.Height + 6
+                  Width: =Parent.TemplateWidth - 200
+                  Height: =48
+                  TemplateSize: =56
+                  TemplatePadding: =2
+                  ShowScrollbar: =false
+                  Visible: =ThisItem.Resposta = "Não conforme"
+                Children:
+                  - imgFoto:
+                      Control: Image
+                      Properties:
+                        Image: =ThisItem.Imagem
+                        X: =0
+                        Y: =0
+                        Width: =48
+                        Height: =48
+                        ImagePosition: =ImagePosition.Fill
+                        RadiusTopLeft: =6
+                        RadiusTopRight: =6
+                        RadiusBottomLeft: =6
+                        RadiusBottomRight: =6
+                  - icoFotoRemover:
+                      Control: Classic/Icon
+                      Properties:
+                        Icon: =Icon.Cancel
+                        X: =32
+                        Y: =0
+                        Width: =16
+                        Height: =16
+                        PaddingTop: =3
+                        PaddingBottom: =3
+                        PaddingLeft: =3
+                        PaddingRight: =3
+                        Fill: =ColorValue("#C62828")
+                        Color: =Color.White
+                        Visible: =!ThisItem.Enviada
+                        AccessibleLabel: ="Remover foto"
+                        OnSelect: =Remove(colFotos, ThisItem)
+            - lblPergValidacao:
+                Control: Label
+                Properties:
+                  Text: |-
+                    =If(
+                        ThisItem.Resposta = "Não conforme" && Len(Trim(ThisItem.Observacao)) < nfMinObs, "Descreva o problema com pelo menos " & nfMinObs & " caracteres.",
+                        ThisItem.Resposta = "Não conforme" && ThisItem.FotoObrigatoriaNC && ThisItem.FotosSalvas + CountRows(Filter(colFotos, PerguntaID = ThisItem.PerguntaID)) = 0, "Anexe uma foto como evidência.",
+                        varMostrarErros && ThisItem.Obrigatoria && IsBlank(ThisItem.Resposta), "Resposta obrigatória.",
+                        ThisItem.FotosSalvas > 0, ThisItem.FotosSalvas & " foto(s) já salva(s) neste item.",
+                        ""
+                    )
+                  X: =Parent.TemplateWidth - 16 - 260
+                  Y: =txtPergObs.Y + txtPergObs.Height + 6
+                  Width: =260
+                  Height: =40
+                  Align: =Align.Right
+                  Font: =nfFonte
+                  Size: =10
+                  Color: =If(ThisItem.FotosSalvas > 0 && ThisItem.Resposta <> "Não conforme", nfCorTextoSec, ColorValue("#C62828"))
+      # Rodape com acoes
+      - recRodape:
+          Control: Rectangle
+          Properties:
+            X: =0
+            Y: =Parent.Height - 64
+            Width: =Parent.Width
+            Height: =64
+            Fill: =Color.White
+            BorderColor: =nfCorBorda
+            BorderThickness: =1
+      - btnSalvar:
+          Control: Classic/Button
+          Properties:
+            Text: =If(varSalvando, "Salvando...", "Salvar rascunho")
+            X: =(Parent.Width - nfLargura) / 2
+            Y: =Parent.Height - 52
+            Width: =If(App.Width < 640, 120, 170)
+            Height: =40
+            Font: =nfFonte
+            Size: =12
+            Fill: =Color.White
+            Color: =nfCorPrimaria
+            HoverFill: =nfCorLilas
+            HoverColor: =nfCorPrimaria
+            BorderColor: =nfCorPrimaria
+            BorderThickness: =1
+            RadiusTopLeft: =6
+            RadiusTopRight: =6
+            RadiusBottomLeft: =6
+            RadiusBottomRight: =6
+            DisplayMode: =If(varSalvando || nfQtdRespondidas = 0, DisplayMode.Disabled, DisplayMode.Edit)
+            # Gravacao do rascunho. Tambem e acionado por "Revisar" e "Salvar e sair" (varAcaoPosSalvar).
+            OnSelect: |-
+              =Set(varSalvando, true);
+              Set(varErroSalvar, false);
+              IfError(
+                  // 1. Cria a inspecao na primeira gravacao
+                  If(
+                      IsBlank(varInspecao),
+                      Set(varInspecao, Patch(Inspecoes, Defaults(Inspecoes), {
+                          Title: "RASCUNHO",
+                          UnidadeID: varUnidade.ID, UnidadeNome: varUnidade.Title,
+                          CategoriaID: varCategoria.ID, CategoriaNome: varCategoria.Title,
+                          Periodo: nfPeriodoAtual,
+                          ResponsavelEmail: nfEmail, ResponsavelNome: nfNomeUsuario,
+                          DataInicio: Now(),
+                          Status: {Value: "Em andamento"}
+                      }));
+                      Set(varInspecao, Patch(Inspecoes, varInspecao, {Title: "INS-" & Text(varInspecao.ID, "000000")}))
+                  );
+                  // 2. Contadores
+                  Set(varInspecao, Patch(Inspecoes, varInspecao, {QtdConformes: nfQtdConformes, QtdNaoConformes: nfQtdNaoConformes, QtdNaoAplica: nfQtdNaoAplica}));
+                  // 3. Respostas (inclui ou atualiza; a chave unica InspecaoID-PerguntaID impede duplicidade)
+                  ClearCollect(colRespSalvas, Filter(Respostas, InspecaoID = varInspecao.ID));
+                  ForAll(
+                      Filter(colRespostas, !IsBlank(Resposta)) As r,
+                      Patch(
+                          Respostas,
+                          Coalesce(LookUp(colRespSalvas, PerguntaID = r.PerguntaID), Defaults(Respostas)),
+                          {
+                              Title: varInspecao.ID & "-" & r.PerguntaID,
+                              InspecaoID: varInspecao.ID, PerguntaID: r.PerguntaID,
+                              PerguntaTexto: r.PerguntaTexto, Grupo: r.Grupo, Ordem: r.Ordem,
+                              Resposta: {Value: r.Resposta},
+                              Observacao: r.Observacao
+                          }
+                      )
+                  );
+                  ClearCollect(colRespSalvas, Filter(Respostas, InspecaoID = varInspecao.ID));
+                  // 4. Fotos ainda nao enviadas -> biblioteca Evidencias (fluxo CK01)
+                  ForAll(
+                      Filter(colFotos, !Enviada) As f,
+                      CK01_ServicosApp.Run(
+                          "upload_evidencia",
+                          JSON({InspecaoID: varInspecao.ID, RespostaID: LookUp(colRespSalvas, PerguntaID = f.PerguntaID).ID, PerguntaID: f.PerguntaID, EnviadoPor: nfEmail}, JSONFormat.Compact),
+                          {arquivo: {contentBytes: f.Imagem, name: "INS" & varInspecao.ID & "_" & f.Nome}}
+                      )
+                  );
+                  UpdateIf(colFotos, !Enviada, {Enviada: true});
+                  Set(varUltimoSalvamento, Now()),
+                  // Falha: nada e perdido na tela; o usuario pode tentar de novo
+                  Set(varErroSalvar, true);
+                  Notify("Não foi possível salvar: " & FirstError.Message, NotificationType.Error)
+              );
+              Set(varSalvando, false);
+              If(
+                  !varErroSalvar,
+                  Switch(
+                      varAcaoPosSalvar,
+                      "revisar", Navigate(scrRevisao, ScreenTransition.Cover),
+                      "sair", Notify("Rascunho salvo.", NotificationType.Success); Navigate(scrInicio, ScreenTransition.UnCover),
+                      Notify("Rascunho salvo às " & Text(varUltimoSalvamento, "hh:mm") & ".", NotificationType.Success)
+                  )
+              );
+              Set(varAcaoPosSalvar, "")
+      - btnProximo:
+          Control: Classic/Button
+          Properties:
+            Text: =If(varGrupo = Last(nfGrupos).Grupo, "Revisar", "Próximo grupo")
+            X: =(Parent.Width + nfLargura) / 2 - Self.Width
+            Y: =Parent.Height - 52
+            Width: =If(App.Width < 640, 140, 180)
+            Height: =40
+            Font: =nfFonte
+            Size: =12
+            Fill: =nfCorPrimaria
+            Color: =Color.White
+            HoverFill: =nfCorPrimariaEscura
+            RadiusTopLeft: =6
+            RadiusTopRight: =6
+            RadiusBottomLeft: =6
+            RadiusBottomRight: =6
+            DisplayMode: =If(varSalvando, DisplayMode.Disabled, DisplayMode.Edit)
+            OnSelect: |-
+              =If(
+                  varGrupo <> Last(nfGrupos).Grupo,
+                  // Avanca para o proximo grupo
+                  Set(varGrupo, First(Filter(nfGrupos, OrdemGrupo > LookUp(nfGrupos, Grupo = varGrupo).OrdemGrupo)).Grupo),
+                  nfChecklistValido,
+                  Set(varAcaoPosSalvar, "revisar");
+                  Select(btnSalvar),
+                  // Mostra os erros e leva ao primeiro grupo com problema
+                  Set(varMostrarErros, true);
+                  Set(varGrupo, If(!IsEmpty(nfPendentesObrig), First(nfPendentesObrig).Grupo, First(nfNCInvalidas).Grupo));
+                  Notify(
+                      If(!IsEmpty(nfPendentesObrig), CountRows(nfPendentesObrig) & " pergunta(s) obrigatória(s) sem resposta. ", "") &
+                      If(!IsEmpty(nfNCInvalidas), CountRows(nfNCInvalidas) & " item(ns) não conforme(s) sem descrição ou foto.", ""),
+                      NotificationType.Error
+                  )
+              )
+      - btnAnterior:
+          Control: Classic/Button
+          Properties:
+            Text: ="Anterior"
+            X: =btnProximo.X - Self.Width - 8
+            Y: =Parent.Height - 52
+            Width: =If(App.Width < 640, 90, 120)
+            Height: =40
+            Font: =nfFonte
+            Size: =12
+            Fill: =Color.White
+            Color: =nfCorTextoSec
+            HoverFill: =nfCorFundo
+            HoverColor: =nfCorTexto
+            BorderColor: =nfCorBorda
+            BorderThickness: =1
+            RadiusTopLeft: =6
+            RadiusTopRight: =6
+            RadiusBottomLeft: =6
+            RadiusBottomRight: =6
+            Visible: =varGrupo <> First(nfGrupos).Grupo
+            OnSelect: =Set(varGrupo, Last(Filter(nfGrupos, OrdemGrupo < LookUp(nfGrupos, Grupo = varGrupo).OrdemGrupo)).Grupo)
+      # Confirmacao ao sair com respostas nao salvas
+      - dlgSair:
+          Control: CanvasComponent
+          ComponentName: cmpDialogo
+          Properties:
+            X: =0
+            Y: =0
+            Width: =Parent.Width
+            Height: =Parent.Height
+            Visible: =varConfirmarSaida
+            Titulo: ="Sair do checklist?"
+            Mensagem: ="Você pode salvar as respostas como rascunho e continuar depois."
+            MostrarCampo: =false
+            TextoConfirmar: ="Salvar e sair"
+            TextoCancelar: ="Sair sem salvar"
+            AoConfirmar: =Set(varConfirmarSaida, false); Set(varAcaoPosSalvar, "sair"); Select(btnSalvar)
+            AoCancelar: =Set(varConfirmarSaida, false); Navigate(scrUnidades, ScreenTransition.UnCover)

@@ -1,0 +1,1148 @@
+# Cadastros da administracao: Unidades, Categorias e Perguntas.
+# Nada e excluido: registros sao desativados para preservar o historico. Toda gravacao gera registro em Auditoria.
+Screens:
+  scrAdminCadastros:
+    Properties:
+      Fill: =nfCorFundo
+      OnVisible: |-
+        =If(!nfEhAdmin, Navigate(scrInicio, ScreenTransition.None));
+        If(IsBlank(varAbaAdmin), Set(varAbaAdmin, "Unidades"));
+        Set(varEdUnidade, Blank()); Set(varEdCategoria, Blank()); Set(varEdPergunta, Blank());
+        Set(varFormUnidadesAberto, false); Set(varFormCategoriasAberto, false); Set(varFormPerguntasAberto, false);
+        ClearCollect(colAdmPerguntas, Filter(Perguntas, CategoriaID = First(SortByColumns(Categorias, "Ordem", SortOrder.Ascending)).ID))
+    Children:
+      - hdrAdmCad:
+          Control: CanvasComponent
+          ComponentName: cmpCabecalho
+          Properties:
+            X: =0
+            Y: =0
+            Width: =Parent.Width
+            Height: =64
+            Titulo: ="Administração"
+            Subtitulo: ="Cadastros"
+            NomeUsuario: =nfNomeUsuario
+            FotoUsuario: =varFotoUsuario
+            MostrarVoltar: =true
+            AoVoltar: =Navigate(scrAdmin, ScreenTransition.UnCover)
+      - galAbasAdmin:
+          Control: Gallery
+          Variant: Horizontal
+          Properties:
+            Items: =["Unidades", "Categorias", "Perguntas"]
+            X: =(Parent.Width - nfLargura) / 2
+            Y: =72
+            Width: =nfLargura
+            Height: =40
+            TemplateSize: =Min(160, nfLargura / 3)
+            TemplatePadding: =3
+            ShowScrollbar: =false
+            ShowNavigation: =false
+            OnSelect: =Set(varAbaAdmin, ThisItem.Value)
+          Children:
+            - btnAbaAdmin:
+                Control: Classic/Button
+                Properties:
+                  Text: =ThisItem.Value
+                  X: =0
+                  Y: =0
+                  Width: =Parent.TemplateWidth
+                  Height: =Parent.TemplateHeight
+                  Font: =nfFonte
+                  Size: =11
+                  Fill: =If(ThisItem.Value = varAbaAdmin, nfCorPrimaria, Color.White)
+                  Color: =If(ThisItem.Value = varAbaAdmin, Color.White, nfCorPrimaria)
+                  HoverFill: =If(ThisItem.Value = varAbaAdmin, nfCorPrimariaEscura, nfCorLilas)
+                  HoverColor: =Self.Color
+                  BorderColor: =nfCorPrimaria
+                  BorderThickness: =1
+                  RadiusTopLeft: =18
+                  RadiusTopRight: =18
+                  RadiusBottomLeft: =18
+                  RadiusBottomRight: =18
+                  OnSelect: =Select(Parent)
+      - conUnidades:
+          Control: GroupContainer
+          Variant: ManualLayout
+          Properties:
+            X: =(Parent.Width - nfLargura) / 2
+            Y: =120
+            Width: =nfLargura
+            Height: =Parent.Height - 128
+            Visible: =varAbaAdmin = "Unidades"
+          Children:
+            - btnUnidadesNovo:
+                Control: Classic/Button
+                Properties:
+                  Text: ="+ Novo"
+                  X: =If(nfTelaLarga, Parent.Width * 0.42 - Self.Width, Parent.Width - Self.Width)
+                  Y: =0
+                  Width: =110
+                  Height: =36
+                  Font: =nfFonte
+                  Size: =11
+                  Fill: =nfCorPrimaria
+                  Color: =Color.White
+                  HoverFill: =nfCorPrimariaEscura
+                  RadiusTopLeft: =6
+                  RadiusTopRight: =6
+                  RadiusBottomLeft: =6
+                  RadiusBottomRight: =6
+                  OnSelect: =Set(varEdUnidade, Defaults(Unidades)); Set(varFormUnidadesAberto, true)
+            - galAdmUnidades:
+                Control: Gallery
+                Variant: Vertical
+                Properties:
+                  Items: =SortByColumns(Unidades, "Ordem", SortOrder.Ascending)
+                  X: =0
+                  Y: =0 + 44
+                  Width: =If(nfTelaLarga, Parent.Width * 0.42, Parent.Width)
+                  Height: =Parent.Height - Self.Y
+                  TemplateSize: =64
+                  TemplatePadding: =3
+                  ShowScrollbar: =true
+                  OnSelect: =Set(varEdUnidade, ThisItem); Set(varFormUnidadesAberto, true)
+                Children:
+                  - btnUnidadesItem:
+                      Control: Classic/Button
+                      Properties:
+                        Text: =""
+                        X: =0
+                        Y: =0
+                        Width: =Parent.TemplateWidth
+                        Height: =Parent.TemplateHeight - 4
+                        Fill: =If(ThisItem.ID = varEdUnidade.ID, nfCorLilas, Color.White)
+                        HoverFill: =ColorValue("#FBF7FB")
+                        BorderColor: =If(ThisItem.ID = varEdUnidade.ID, nfCorPrimaria, nfCorBorda)
+                        BorderThickness: =1
+                        RadiusTopLeft: =8
+                        RadiusTopRight: =8
+                        RadiusBottomLeft: =8
+                        RadiusBottomRight: =8
+                        OnSelect: =Select(Parent)
+                  - lblUnidadesItem1:
+                      Control: Label
+                      Properties:
+                        Text: =ThisItem.Title & If(ThisItem.Ativo, "", "  (desativada)")
+                        X: =12
+                        Y: =4
+                        Width: =Parent.TemplateWidth - 24
+                        Height: =28
+                        Font: =nfFonte
+                        FontWeight: =FontWeight.Semibold
+                        Size: =11
+                        Color: =If(ThisItem.Ativo, nfCorTexto, nfCorTextoSec)
+                        Italic: =!(ThisItem.Ativo)
+                        DisplayMode: =DisplayMode.View
+                  - lblUnidadesItem2:
+                      Control: Label
+                      Properties:
+                        Text: =Coalesce(ThisItem.Localizacao, "") & "  ·  " & ThisItem.Status.Value
+                        X: =12
+                        Y: =30
+                        Width: =Parent.TemplateWidth - 24
+                        Height: =24
+                        Font: =nfFonte
+                        Size: =10
+                        Color: =nfCorTextoSec
+                        DisplayMode: =DisplayMode.View
+
+            - conUnidadesForm:
+                Control: GroupContainer
+                Variant: AutoLayout
+                Properties:
+                  X: =If(nfTelaLarga, Parent.Width * 0.42 + 16, 0)
+                  Y: =0
+                  Width: =If(nfTelaLarga, Parent.Width * 0.58 - 16, Parent.Width)
+                  Height: =Parent.Height
+                  Visible: =!IsBlank(varEdUnidade) && (nfTelaLarga || varFormUnidadesAberto)
+                  LayoutDirection: =LayoutDirection.Vertical
+                  LayoutGap: =6
+                  PaddingTop: =16
+                  PaddingBottom: =16
+                  PaddingLeft: =16
+                  PaddingRight: =16
+                  LayoutOverflowY: =LayoutOverflow.Scroll
+                  Fill: =Color.White
+                  BorderColor: =nfCorBorda
+                  BorderThickness: =1
+                  RadiusTopLeft: =nfRaio
+                  RadiusTopRight: =nfRaio
+                  RadiusBottomLeft: =nfRaio
+                  RadiusBottomRight: =nfRaio
+                Children:
+                  - lblUnidadesFormTitulo:
+                      Control: Label
+                      Properties:
+                        Text: |-
+                          =If(IsBlank(varEdUnidade.ID), "Novo registro", "Editar: " & varEdUnidade.Title)
+                        Height: =32
+                        FillPortions: =0
+                        AlignInContainer: =AlignInContainer.Stretch
+                        Font: =nfFonte
+                        FontWeight: =FontWeight.Semibold
+                        Size: =13
+                        Color: =nfCorPrimaria
+                  - lblUnNome:
+                      Control: Label
+                      Properties:
+                        Text: ="Nome *"
+                        Height: =22
+                        FillPortions: =0
+                        AlignInContainer: =AlignInContainer.Stretch
+                        Font: =nfFonte
+                        Size: =10
+                        Color: =nfCorTextoSec
+                  - txtUnNome:
+                      Control: Classic/TextInput
+                      Properties:
+                        Default: =varEdUnidade.Title
+                        HintText: =""
+                        Height: =40
+                        FillPortions: =0
+                        AlignInContainer: =AlignInContainer.Stretch
+                        Font: =nfFonte
+                        Size: =11
+                        BorderColor: =ColorValue("#C8C6C4")
+                        FocusedBorderColor: =nfCorPrimaria
+                  - lblUnLocal:
+                      Control: Label
+                      Properties:
+                        Text: ="Localização"
+                        Height: =22
+                        FillPortions: =0
+                        AlignInContainer: =AlignInContainer.Stretch
+                        Font: =nfFonte
+                        Size: =10
+                        Color: =nfCorTextoSec
+                  - txtUnLocal:
+                      Control: Classic/TextInput
+                      Properties:
+                        Default: =varEdUnidade.Localizacao
+                        HintText: ="Cidade, endereço ou prédio"
+                        Height: =40
+                        FillPortions: =0
+                        AlignInContainer: =AlignInContainer.Stretch
+                        Font: =nfFonte
+                        Size: =11
+                        BorderColor: =ColorValue("#C8C6C4")
+                        FocusedBorderColor: =nfCorPrimaria
+                  - lblUnEmails:
+                      Control: Label
+                      Properties:
+                        Text: ="E-mails dos responsáveis locais (separe com ;)"
+                        Height: =22
+                        FillPortions: =0
+                        AlignInContainer: =AlignInContainer.Stretch
+                        Font: =nfFonte
+                        Size: =10
+                        Color: =nfCorTextoSec
+                  - txtUnEmails:
+                      Control: Classic/TextInput
+                      Properties:
+                        Default: =varEdUnidade.EmailsResponsaveis
+                        HintText: ="pessoa@empresa.com.br; outra@empresa.com.br"
+                        Height: =40
+                        FillPortions: =0
+                        AlignInContainer: =AlignInContainer.Stretch
+                        Font: =nfFonte
+                        Size: =11
+                        BorderColor: =ColorValue("#C8C6C4")
+                        FocusedBorderColor: =nfCorPrimaria
+                  - lblUnStatus:
+                      Control: Label
+                      Properties:
+                        Text: ="Status"
+                        Height: =22
+                        FillPortions: =0
+                        AlignInContainer: =AlignInContainer.Stretch
+                        Font: =nfFonte
+                        Size: =10
+                        Color: =nfCorTextoSec
+                  - ddUnStatus:
+                      Control: Classic/DropDown
+                      Properties:
+                        Items: =["Operando", "Em reforma", "Fechada"]
+                        Default: =Coalesce(varEdUnidade.Status.Value, "Operando")
+                        Height: =40
+                        FillPortions: =0
+                        AlignInContainer: =AlignInContainer.Stretch
+                        Font: =nfFonte
+                        Size: =11
+                        ChevronBackground: =nfCorPrimaria
+                        SelectionFill: =nfCorPrimaria
+                  - lblUnOrdem:
+                      Control: Label
+                      Properties:
+                        Text: ="Ordem de exibição"
+                        Height: =22
+                        FillPortions: =0
+                        AlignInContainer: =AlignInContainer.Stretch
+                        Font: =nfFonte
+                        Size: =10
+                        Color: =nfCorTextoSec
+                  - txtUnOrdem:
+                      Control: Classic/TextInput
+                      Properties:
+                        Default: =Coalesce(varEdUnidade.Ordem, 99)
+                        HintText: =""
+                        Height: =40
+                        FillPortions: =0
+                        AlignInContainer: =AlignInContainer.Stretch
+                        Format: =TextFormat.Number
+                        Font: =nfFonte
+                        Size: =11
+                        BorderColor: =ColorValue("#C8C6C4")
+                        FocusedBorderColor: =nfCorPrimaria
+                  - tglUnAtivo:
+                      Control: Classic/Toggle
+                      Properties:
+                        Default: =Coalesce(varEdUnidade.Ativo, true)
+                        TrueText: |-
+                          ="Ativa: sim"
+                        FalseText: |-
+                          ="Ativa: não"
+                        Height: =36
+                        FillPortions: =0
+                        AlignInContainer: =AlignInContainer.Stretch
+                        Font: =nfFonte
+                        Size: =11
+                        TrueFill: =nfCorPrimaria
+                        HandleFill: =Color.White
+
+                  - btnUnSalvar:
+                      Control: Classic/Button
+                      Properties:
+                        Text: ="Salvar unidade"
+                        Height: =40
+                        FillPortions: =0
+                        AlignInContainer: =AlignInContainer.Stretch
+                        Font: =nfFonte
+                        Size: =12
+                        Fill: =nfCorPrimaria
+                        Color: =Color.White
+                        HoverFill: =nfCorPrimariaEscura
+                        HoverColor: =Color.White
+                        BorderColor: =nfCorPrimaria
+                        BorderThickness: =1
+                        RadiusTopLeft: =6
+                        RadiusTopRight: =6
+                        RadiusBottomLeft: =6
+                        RadiusBottomRight: =6
+                        Visible: =true
+                        OnSelect: |-
+                          =If(
+                              Len(Trim(txtUnNome.Text)) < 2,
+                              Notify("Informe o nome da unidade.", NotificationType.Error),
+                              IfError(
+                                  Set(varEdUnidade, Patch(Unidades, varEdUnidade, {
+                                      Title: Trim(txtUnNome.Text), Localizacao: Trim(txtUnLocal.Text),
+                                      EmailsResponsaveis: Lower(Trim(txtUnEmails.Text)),
+                                      Status: {Value: ddUnStatus.Selected.Value},
+                                      Ordem: Value(txtUnOrdem.Text), Ativo: tglUnAtivo.Value
+                                  }));
+                                  Patch(Auditoria, Defaults(Auditoria), {Title: "Unidade salva", Lista: "Unidades", ItemID: varEdUnidade.ID, Usuario: nfEmail, DataHora: Now(), Detalhe: varEdUnidade.Title});
+                                  ClearCollect(colUnidades, SortByColumns(Filter(Unidades, Ativo = true), "Ordem", SortOrder.Ascending));
+                                  Notify("Unidade salva.", NotificationType.Success),
+                                  Notify("Não foi possível salvar (o nome já existe?): " & FirstError.Message, NotificationType.Error)
+                              )
+                          )
+
+                  - btnUnidadesFechar:
+                      Control: Classic/Button
+                      Properties:
+                        Text: ="Fechar"
+                        Height: =40
+                        FillPortions: =0
+                        AlignInContainer: =AlignInContainer.Stretch
+                        Font: =nfFonte
+                        Size: =12
+                        Fill: =Color.White
+                        Color: =nfCorPrimaria
+                        HoverFill: =nfCorLilas
+                        HoverColor: =nfCorPrimaria
+                        BorderColor: =nfCorPrimaria
+                        BorderThickness: =1
+                        RadiusTopLeft: =6
+                        RadiusTopRight: =6
+                        RadiusBottomLeft: =6
+                        RadiusBottomRight: =6
+                        Visible: =!nfTelaLarga
+                        OnSelect: |-
+                          =Set(varFormUnidadesAberto, false)
+
+
+      - conCategorias:
+          Control: GroupContainer
+          Variant: ManualLayout
+          Properties:
+            X: =(Parent.Width - nfLargura) / 2
+            Y: =120
+            Width: =nfLargura
+            Height: =Parent.Height - 128
+            Visible: =varAbaAdmin = "Categorias"
+          Children:
+            - btnCategoriasNovo:
+                Control: Classic/Button
+                Properties:
+                  Text: ="+ Novo"
+                  X: =If(nfTelaLarga, Parent.Width * 0.42 - Self.Width, Parent.Width - Self.Width)
+                  Y: =0
+                  Width: =110
+                  Height: =36
+                  Font: =nfFonte
+                  Size: =11
+                  Fill: =nfCorPrimaria
+                  Color: =Color.White
+                  HoverFill: =nfCorPrimariaEscura
+                  RadiusTopLeft: =6
+                  RadiusTopRight: =6
+                  RadiusBottomLeft: =6
+                  RadiusBottomRight: =6
+                  OnSelect: =Set(varEdCategoria, Defaults(Categorias)); Set(varFormCategoriasAberto, true)
+            - galAdmCategorias:
+                Control: Gallery
+                Variant: Vertical
+                Properties:
+                  Items: =SortByColumns(Categorias, "Ordem", SortOrder.Ascending)
+                  X: =0
+                  Y: =0 + 44
+                  Width: =If(nfTelaLarga, Parent.Width * 0.42, Parent.Width)
+                  Height: =Parent.Height - Self.Y
+                  TemplateSize: =64
+                  TemplatePadding: =3
+                  ShowScrollbar: =true
+                  OnSelect: =Set(varEdCategoria, ThisItem); Set(varFormCategoriasAberto, true)
+                Children:
+                  - btnCategoriasItem:
+                      Control: Classic/Button
+                      Properties:
+                        Text: =""
+                        X: =0
+                        Y: =0
+                        Width: =Parent.TemplateWidth
+                        Height: =Parent.TemplateHeight - 4
+                        Fill: =If(ThisItem.ID = varEdCategoria.ID, nfCorLilas, Color.White)
+                        HoverFill: =ColorValue("#FBF7FB")
+                        BorderColor: =If(ThisItem.ID = varEdCategoria.ID, nfCorPrimaria, nfCorBorda)
+                        BorderThickness: =1
+                        RadiusTopLeft: =8
+                        RadiusTopRight: =8
+                        RadiusBottomLeft: =8
+                        RadiusBottomRight: =8
+                        OnSelect: =Select(Parent)
+                  - lblCategoriasItem1:
+                      Control: Label
+                      Properties:
+                        Text: =ThisItem.Title & If(ThisItem.Ativo, "", "  (desativada)")
+                        X: =12
+                        Y: =4
+                        Width: =Parent.TemplateWidth - 24
+                        Height: =28
+                        Font: =nfFonte
+                        FontWeight: =FontWeight.Semibold
+                        Size: =11
+                        Color: =If(ThisItem.Ativo, nfCorTexto, nfCorTextoSec)
+                        Italic: =!(ThisItem.Ativo)
+                        DisplayMode: =DisplayMode.View
+                  - lblCategoriasItem2:
+                      Control: Label
+                      Properties:
+                        Text: =If(ThisItem.PeriodicidadeDias = 1, "Diário", "A cada " & ThisItem.PeriodicidadeDias & " dias") & "  ·  " & CountIf(colPerguntas, CategoriaID = ThisItem.ID) & " pergunta(s) ativa(s)"
+                        X: =12
+                        Y: =30
+                        Width: =Parent.TemplateWidth - 24
+                        Height: =24
+                        Font: =nfFonte
+                        Size: =10
+                        Color: =nfCorTextoSec
+                        DisplayMode: =DisplayMode.View
+
+            - conCategoriasForm:
+                Control: GroupContainer
+                Variant: AutoLayout
+                Properties:
+                  X: =If(nfTelaLarga, Parent.Width * 0.42 + 16, 0)
+                  Y: =0
+                  Width: =If(nfTelaLarga, Parent.Width * 0.58 - 16, Parent.Width)
+                  Height: =Parent.Height
+                  Visible: =!IsBlank(varEdCategoria) && (nfTelaLarga || varFormCategoriasAberto)
+                  LayoutDirection: =LayoutDirection.Vertical
+                  LayoutGap: =6
+                  PaddingTop: =16
+                  PaddingBottom: =16
+                  PaddingLeft: =16
+                  PaddingRight: =16
+                  LayoutOverflowY: =LayoutOverflow.Scroll
+                  Fill: =Color.White
+                  BorderColor: =nfCorBorda
+                  BorderThickness: =1
+                  RadiusTopLeft: =nfRaio
+                  RadiusTopRight: =nfRaio
+                  RadiusBottomLeft: =nfRaio
+                  RadiusBottomRight: =nfRaio
+                Children:
+                  - lblCategoriasFormTitulo:
+                      Control: Label
+                      Properties:
+                        Text: |-
+                          =If(IsBlank(varEdCategoria.ID), "Novo registro", "Editar: " & varEdCategoria.Title)
+                        Height: =32
+                        FillPortions: =0
+                        AlignInContainer: =AlignInContainer.Stretch
+                        Font: =nfFonte
+                        FontWeight: =FontWeight.Semibold
+                        Size: =13
+                        Color: =nfCorPrimaria
+                  - lblCaNome:
+                      Control: Label
+                      Properties:
+                        Text: ="Nome *"
+                        Height: =22
+                        FillPortions: =0
+                        AlignInContainer: =AlignInContainer.Stretch
+                        Font: =nfFonte
+                        Size: =10
+                        Color: =nfCorTextoSec
+                  - txtCaNome:
+                      Control: Classic/TextInput
+                      Properties:
+                        Default: =varEdCategoria.Title
+                        HintText: =""
+                        Height: =40
+                        FillPortions: =0
+                        AlignInContainer: =AlignInContainer.Stretch
+                        Font: =nfFonte
+                        Size: =11
+                        BorderColor: =ColorValue("#C8C6C4")
+                        FocusedBorderColor: =nfCorPrimaria
+                  - lblCaDesc:
+                      Control: Label
+                      Properties:
+                        Text: ="Descrição (aparece no cartão)"
+                        Height: =22
+                        FillPortions: =0
+                        AlignInContainer: =AlignInContainer.Stretch
+                        Font: =nfFonte
+                        Size: =10
+                        Color: =nfCorTextoSec
+                  - txtCaDesc:
+                      Control: Classic/TextInput
+                      Properties:
+                        Default: =varEdCategoria.Descricao
+                        HintText: |-
+                          ="Ex.: TV, Polycom, áudio e cabos"
+                        Height: =40
+                        FillPortions: =0
+                        AlignInContainer: =AlignInContainer.Stretch
+                        Font: =nfFonte
+                        Size: =11
+                        BorderColor: =ColorValue("#C8C6C4")
+                        FocusedBorderColor: =nfCorPrimaria
+                  - lblCaIcone:
+                      Control: Label
+                      Properties:
+                        Text: ="Ícone"
+                        Height: =22
+                        FillPortions: =0
+                        AlignInContainer: =AlignInContainer.Stretch
+                        Font: =nfFonte
+                        Size: =10
+                        Color: =nfCorTextoSec
+                  - ddCaIcone:
+                      Control: Classic/DropDown
+                      Properties:
+                        Items: =["reuniao", "relogio", "tv", "unidades", "local", "admin"]
+                        Default: =Coalesce(varEdCategoria.Icone, "unidades")
+                        Height: =40
+                        FillPortions: =0
+                        AlignInContainer: =AlignInContainer.Stretch
+                        Font: =nfFonte
+                        Size: =11
+                        ChevronBackground: =nfCorPrimaria
+                        SelectionFill: =nfCorPrimaria
+                  - lblCaPer:
+                      Control: Label
+                      Properties:
+                        Text: ="Periodicidade em dias (1 = diário, 2 = a cada 2 dias, 7 = semanal)"
+                        Height: =22
+                        FillPortions: =0
+                        AlignInContainer: =AlignInContainer.Stretch
+                        Font: =nfFonte
+                        Size: =10
+                        Color: =nfCorTextoSec
+                  - txtCaPer:
+                      Control: Classic/TextInput
+                      Properties:
+                        Default: =Coalesce(varEdCategoria.PeriodicidadeDias, 1)
+                        HintText: =""
+                        Height: =40
+                        FillPortions: =0
+                        AlignInContainer: =AlignInContainer.Stretch
+                        Format: =TextFormat.Number
+                        Font: =nfFonte
+                        Size: =11
+                        BorderColor: =ColorValue("#C8C6C4")
+                        FocusedBorderColor: =nfCorPrimaria
+                  - lblCaBase:
+                      Control: Label
+                      Properties:
+                        Text: ="Data base para contar os períodos"
+                        Height: =22
+                        FillPortions: =0
+                        AlignInContainer: =AlignInContainer.Stretch
+                        Font: =nfFonte
+                        Size: =10
+                        Color: =nfCorTextoSec
+                  - dpCaBase:
+                      Control: Classic/DatePicker
+                      Properties:
+                        DefaultDate: =Coalesce(varEdCategoria.DataBasePeriodo, Today())
+                        Format: ="dd/mm/yyyy"
+                        Height: =40
+                        FillPortions: =0
+                        AlignInContainer: =AlignInContainer.Stretch
+                        Font: =nfFonte
+                        Size: =11
+                        IconBackground: =nfCorPrimaria
+                  - lblCaEmails:
+                      Control: Label
+                      Properties:
+                        Text: ="E-mails que recebem os avisos desta categoria (separe com ;)"
+                        Height: =22
+                        FillPortions: =0
+                        AlignInContainer: =AlignInContainer.Stretch
+                        Font: =nfFonte
+                        Size: =10
+                        Color: =nfCorTextoSec
+                  - txtCaEmails:
+                      Control: Classic/TextInput
+                      Properties:
+                        Default: =varEdCategoria.EmailsNotificacao
+                        HintText: =""
+                        Height: =40
+                        FillPortions: =0
+                        AlignInContainer: =AlignInContainer.Stretch
+                        Font: =nfFonte
+                        Size: =11
+                        BorderColor: =ColorValue("#C8C6C4")
+                        FocusedBorderColor: =nfCorPrimaria
+                  - lblCaOrdem:
+                      Control: Label
+                      Properties:
+                        Text: ="Ordem de exibição"
+                        Height: =22
+                        FillPortions: =0
+                        AlignInContainer: =AlignInContainer.Stretch
+                        Font: =nfFonte
+                        Size: =10
+                        Color: =nfCorTextoSec
+                  - txtCaOrdem:
+                      Control: Classic/TextInput
+                      Properties:
+                        Default: =Coalesce(varEdCategoria.Ordem, 99)
+                        HintText: =""
+                        Height: =40
+                        FillPortions: =0
+                        AlignInContainer: =AlignInContainer.Stretch
+                        Format: =TextFormat.Number
+                        Font: =nfFonte
+                        Size: =11
+                        BorderColor: =ColorValue("#C8C6C4")
+                        FocusedBorderColor: =nfCorPrimaria
+                  - tglCaAtivo:
+                      Control: Classic/Toggle
+                      Properties:
+                        Default: =Coalesce(varEdCategoria.Ativo, true)
+                        TrueText: |-
+                          ="Ativa: sim"
+                        FalseText: |-
+                          ="Ativa: não"
+                        Height: =36
+                        FillPortions: =0
+                        AlignInContainer: =AlignInContainer.Stretch
+                        Font: =nfFonte
+                        Size: =11
+                        TrueFill: =nfCorPrimaria
+                        HandleFill: =Color.White
+
+                  - btnCaSalvar:
+                      Control: Classic/Button
+                      Properties:
+                        Text: ="Salvar categoria"
+                        Height: =40
+                        FillPortions: =0
+                        AlignInContainer: =AlignInContainer.Stretch
+                        Font: =nfFonte
+                        Size: =12
+                        Fill: =nfCorPrimaria
+                        Color: =Color.White
+                        HoverFill: =nfCorPrimariaEscura
+                        HoverColor: =Color.White
+                        BorderColor: =nfCorPrimaria
+                        BorderThickness: =1
+                        RadiusTopLeft: =6
+                        RadiusTopRight: =6
+                        RadiusBottomLeft: =6
+                        RadiusBottomRight: =6
+                        Visible: =true
+                        OnSelect: |-
+                          =If(
+                              Len(Trim(txtCaNome.Text)) < 2 || Value(txtCaPer.Text) < 1,
+                              Notify("Informe o nome e uma periodicidade de pelo menos 1 dia.", NotificationType.Error),
+                              IfError(
+                                  Set(varEdCategoria, Patch(Categorias, varEdCategoria, {
+                                      Title: Trim(txtCaNome.Text), Descricao: Trim(txtCaDesc.Text), Icone: ddCaIcone.Selected.Value,
+                                      PeriodicidadeDias: RoundDown(Value(txtCaPer.Text), 0), DataBasePeriodo: dpCaBase.SelectedDate,
+                                      EmailsNotificacao: Lower(Trim(txtCaEmails.Text)), Ordem: Value(txtCaOrdem.Text), Ativo: tglCaAtivo.Value
+                                  }));
+                                  Patch(Auditoria, Defaults(Auditoria), {Title: "Categoria salva", Lista: "Categorias", ItemID: varEdCategoria.ID, Usuario: nfEmail, DataHora: Now(), Detalhe: varEdCategoria.Title});
+                                  ClearCollect(colCategorias, SortByColumns(Filter(Categorias, Ativo = true), "Ordem", SortOrder.Ascending));
+                                  Notify("Categoria salva.", NotificationType.Success),
+                                  Notify("Não foi possível salvar (o nome já existe?): " & FirstError.Message, NotificationType.Error)
+                              )
+                          )
+
+                  - btnCategoriasFechar:
+                      Control: Classic/Button
+                      Properties:
+                        Text: ="Fechar"
+                        Height: =40
+                        FillPortions: =0
+                        AlignInContainer: =AlignInContainer.Stretch
+                        Font: =nfFonte
+                        Size: =12
+                        Fill: =Color.White
+                        Color: =nfCorPrimaria
+                        HoverFill: =nfCorLilas
+                        HoverColor: =nfCorPrimaria
+                        BorderColor: =nfCorPrimaria
+                        BorderThickness: =1
+                        RadiusTopLeft: =6
+                        RadiusTopRight: =6
+                        RadiusBottomLeft: =6
+                        RadiusBottomRight: =6
+                        Visible: =!nfTelaLarga
+                        OnSelect: |-
+                          =Set(varFormCategoriasAberto, false)
+
+
+      - conPerguntas:
+          Control: GroupContainer
+          Variant: ManualLayout
+          Properties:
+            X: =(Parent.Width - nfLargura) / 2
+            Y: =120
+            Width: =nfLargura
+            Height: =Parent.Height - 128
+            Visible: =varAbaAdmin = "Perguntas"
+          Children:
+            - ddPeCategoria:
+                Control: Classic/DropDown
+                Properties:
+                  Items: =SortByColumns(Categorias, "Ordem", SortOrder.Ascending)
+                  Value: =Title
+                  X: =0
+                  Y: =0
+                  Width: =If(nfTelaLarga, Parent.Width * 0.42 - 118, Parent.Width - 118)
+                  Height: =36
+                  Font: =nfFonte
+                  Size: =11
+                  ChevronBackground: =nfCorPrimaria
+                  SelectionFill: =nfCorPrimaria
+                  OnChange: =Set(varEdPergunta, Blank()); ClearCollect(colAdmPerguntas, Filter(Perguntas, CategoriaID = Self.Selected.ID))
+            - btnPerguntasNovo:
+                Control: Classic/Button
+                Properties:
+                  Text: ="+ Novo"
+                  X: =If(nfTelaLarga, Parent.Width * 0.42 - Self.Width, Parent.Width - Self.Width)
+                  Y: =0
+                  Width: =110
+                  Height: =36
+                  Font: =nfFonte
+                  Size: =11
+                  Fill: =nfCorPrimaria
+                  Color: =Color.White
+                  HoverFill: =nfCorPrimariaEscura
+                  RadiusTopLeft: =6
+                  RadiusTopRight: =6
+                  RadiusBottomLeft: =6
+                  RadiusBottomRight: =6
+                  OnSelect: =Set(varEdPergunta, Defaults(Perguntas)); Set(varFormPerguntasAberto, true)
+            - galAdmPerguntas:
+                Control: Gallery
+                Variant: Vertical
+                Properties:
+                  Items: =SortByColumns(colAdmPerguntas, "Ordem", SortOrder.Ascending)
+                  X: =0
+                  Y: =0 + 44
+                  Width: =If(nfTelaLarga, Parent.Width * 0.42, Parent.Width)
+                  Height: =Parent.Height - Self.Y
+                  TemplateSize: =64
+                  TemplatePadding: =3
+                  ShowScrollbar: =true
+                  OnSelect: =Set(varEdPergunta, ThisItem); Set(varFormPerguntasAberto, true)
+                Children:
+                  - btnPerguntasItem:
+                      Control: Classic/Button
+                      Properties:
+                        Text: =""
+                        X: =0
+                        Y: =0
+                        Width: =Parent.TemplateWidth
+                        Height: =Parent.TemplateHeight - 4
+                        Fill: =If(ThisItem.ID = varEdPergunta.ID, nfCorLilas, Color.White)
+                        HoverFill: =ColorValue("#FBF7FB")
+                        BorderColor: =If(ThisItem.ID = varEdPergunta.ID, nfCorPrimaria, nfCorBorda)
+                        BorderThickness: =1
+                        RadiusTopLeft: =8
+                        RadiusTopRight: =8
+                        RadiusBottomLeft: =8
+                        RadiusBottomRight: =8
+                        OnSelect: =Select(Parent)
+                  - lblPerguntasItem1:
+                      Control: Label
+                      Properties:
+                        Text: =ThisItem.Title
+                        X: =12
+                        Y: =4
+                        Width: =Parent.TemplateWidth - 96
+                        Height: =28
+                        Font: =nfFonte
+                        FontWeight: =FontWeight.Semibold
+                        Size: =11
+                        Color: =If(ThisItem.Ativo, nfCorTexto, nfCorTextoSec)
+                        Italic: =!(ThisItem.Ativo)
+                        DisplayMode: =DisplayMode.View
+                  - lblPerguntasItem2:
+                      Control: Label
+                      Properties:
+                        Text: =Coalesce(ThisItem.Grupo, "Geral") & "  ·  ordem " & ThisItem.Ordem & If(ThisItem.Obrigatoria, "  ·  obrigatória", "") & If(ThisItem.Ativo, "", "  ·  REMOVIDA")
+                        X: =12
+                        Y: =30
+                        Width: =Parent.TemplateWidth - 96
+                        Height: =24
+                        Font: =nfFonte
+                        Size: =10
+                        Color: =nfCorTextoSec
+                        DisplayMode: =DisplayMode.View
+                  - icoPeSubir:
+                      Control: Classic/Icon
+                      Properties:
+                        Icon: =Icon.ChevronUp
+                        X: =Parent.TemplateWidth - 76
+                        Y: =16
+                        Width: =28
+                        Height: =28
+                        PaddingTop: =4
+                        PaddingBottom: =4
+                        PaddingLeft: =4
+                        PaddingRight: =4
+                        Color: =nfCorPrimaria
+                        AccessibleLabel: ="Subir"
+                        OnSelect: |-
+                          =With(
+                              {vizinho: Last(Filter(SortByColumns(Filter(colAdmPerguntas, Ativo), "Ordem", SortOrder.Ascending), Ordem < ThisItem.Ordem))},
+                              If(!IsBlank(vizinho), Patch(Perguntas, vizinho, {Ordem: ThisItem.Ordem}); Patch(Perguntas, ThisItem, {Ordem: vizinho.Ordem}));
+                              ClearCollect(colAdmPerguntas, Filter(Perguntas, CategoriaID = ddPeCategoria.Selected.ID));
+                              ClearCollect(colPerguntas, Filter(Perguntas, Ativo = true))
+                          )
+                  - icoPeDescer:
+                      Control: Classic/Icon
+                      Properties:
+                        Icon: =Icon.ChevronDown
+                        X: =Parent.TemplateWidth - 40
+                        Y: =16
+                        Width: =28
+                        Height: =28
+                        PaddingTop: =4
+                        PaddingBottom: =4
+                        PaddingLeft: =4
+                        PaddingRight: =4
+                        Color: =nfCorPrimaria
+                        AccessibleLabel: ="Descer"
+                        OnSelect: |-
+                          =With(
+                              {vizinho: First(Filter(SortByColumns(Filter(colAdmPerguntas, Ativo), "Ordem", SortOrder.Ascending), Ordem > ThisItem.Ordem))},
+                              If(!IsBlank(vizinho), Patch(Perguntas, vizinho, {Ordem: ThisItem.Ordem}); Patch(Perguntas, ThisItem, {Ordem: vizinho.Ordem}));
+                              ClearCollect(colAdmPerguntas, Filter(Perguntas, CategoriaID = ddPeCategoria.Selected.ID));
+                              ClearCollect(colPerguntas, Filter(Perguntas, Ativo = true))
+                          )
+
+            - conPerguntasForm:
+                Control: GroupContainer
+                Variant: AutoLayout
+                Properties:
+                  X: =If(nfTelaLarga, Parent.Width * 0.42 + 16, 0)
+                  Y: =0
+                  Width: =If(nfTelaLarga, Parent.Width * 0.58 - 16, Parent.Width)
+                  Height: =Parent.Height
+                  Visible: =!IsBlank(varEdPergunta) && (nfTelaLarga || varFormPerguntasAberto)
+                  LayoutDirection: =LayoutDirection.Vertical
+                  LayoutGap: =6
+                  PaddingTop: =16
+                  PaddingBottom: =16
+                  PaddingLeft: =16
+                  PaddingRight: =16
+                  LayoutOverflowY: =LayoutOverflow.Scroll
+                  Fill: =Color.White
+                  BorderColor: =nfCorBorda
+                  BorderThickness: =1
+                  RadiusTopLeft: =nfRaio
+                  RadiusTopRight: =nfRaio
+                  RadiusBottomLeft: =nfRaio
+                  RadiusBottomRight: =nfRaio
+                Children:
+                  - lblPerguntasFormTitulo:
+                      Control: Label
+                      Properties:
+                        Text: |-
+                          =If(IsBlank(varEdPergunta.ID), "Novo registro", "Editar: " & varEdPergunta.Title)
+                        Height: =32
+                        FillPortions: =0
+                        AlignInContainer: =AlignInContainer.Stretch
+                        Font: =nfFonte
+                        FontWeight: =FontWeight.Semibold
+                        Size: =13
+                        Color: =nfCorPrimaria
+                  - lblPeDesc:
+                      Control: Label
+                      Properties:
+                        Text: ="Pergunta (item a verificar) *"
+                        Height: =22
+                        FillPortions: =0
+                        AlignInContainer: =AlignInContainer.Stretch
+                        Font: =nfFonte
+                        Size: =10
+                        Color: =nfCorTextoSec
+                  - txtPeDesc:
+                      Control: Classic/TextInput
+                      Properties:
+                        Default: =varEdPergunta.Title
+                        HintText: =""
+                        Mode: =TextMode.MultiLine
+                        Height: =64
+                        FillPortions: =0
+                        AlignInContainer: =AlignInContainer.Stretch
+                        Font: =nfFonte
+                        Size: =11
+                        BorderColor: =ColorValue("#C8C6C4")
+                        FocusedBorderColor: =nfCorPrimaria
+                  - lblPeGrupo:
+                      Control: Label
+                      Properties:
+                        Text: ="Grupo"
+                        Height: =22
+                        FillPortions: =0
+                        AlignInContainer: =AlignInContainer.Stretch
+                        Font: =nfFonte
+                        Size: =10
+                        Color: =nfCorTextoSec
+                  - txtPeGrupo:
+                      Control: Classic/TextInput
+                      Properties:
+                        Default: =varEdPergunta.Grupo
+                        HintText: |-
+                          ="Ex.: Vídeo, Áudio, Conservação"
+                        Height: =40
+                        FillPortions: =0
+                        AlignInContainer: =AlignInContainer.Stretch
+                        Font: =nfFonte
+                        Size: =11
+                        BorderColor: =ColorValue("#C8C6C4")
+                        FocusedBorderColor: =nfCorPrimaria
+                  - lblPeOrdem:
+                      Control: Label
+                      Properties:
+                        Text: ="Ordem (use passos de 10 para encaixar novas perguntas)"
+                        Height: =22
+                        FillPortions: =0
+                        AlignInContainer: =AlignInContainer.Stretch
+                        Font: =nfFonte
+                        Size: =10
+                        Color: =nfCorTextoSec
+                  - txtPeOrdem:
+                      Control: Classic/TextInput
+                      Properties:
+                        Default: =Coalesce(varEdPergunta.Ordem, (Max(Filter(colPerguntas, CategoriaID = ddPeCategoria.Selected.ID), Ordem) + 10))
+                        HintText: =""
+                        Height: =40
+                        FillPortions: =0
+                        AlignInContainer: =AlignInContainer.Stretch
+                        Format: =TextFormat.Number
+                        Font: =nfFonte
+                        Size: =11
+                        BorderColor: =ColorValue("#C8C6C4")
+                        FocusedBorderColor: =nfCorPrimaria
+                  - lblPeAjuda:
+                      Control: Label
+                      Properties:
+                        Text: ="Texto de ajuda (opcional)"
+                        Height: =22
+                        FillPortions: =0
+                        AlignInContainer: =AlignInContainer.Stretch
+                        Font: =nfFonte
+                        Size: =10
+                        Color: =nfCorTextoSec
+                  - txtPeAjuda:
+                      Control: Classic/TextInput
+                      Properties:
+                        Default: =varEdPergunta.TextoAjuda
+                        HintText: =""
+                        Height: =40
+                        FillPortions: =0
+                        AlignInContainer: =AlignInContainer.Stretch
+                        Font: =nfFonte
+                        Size: =11
+                        BorderColor: =ColorValue("#C8C6C4")
+                        FocusedBorderColor: =nfCorPrimaria
+                  - tglPeObrig:
+                      Control: Classic/Toggle
+                      Properties:
+                        Default: =Coalesce(varEdPergunta.Obrigatoria, true)
+                        TrueText: |-
+                          ="Resposta obrigatória: sim"
+                        FalseText: |-
+                          ="Resposta obrigatória: não"
+                        Height: =36
+                        FillPortions: =0
+                        AlignInContainer: =AlignInContainer.Stretch
+                        Font: =nfFonte
+                        Size: =11
+                        TrueFill: =nfCorPrimaria
+                        HandleFill: =Color.White
+                  - tglPeFoto:
+                      Control: Classic/Toggle
+                      Properties:
+                        Default: =Coalesce(varEdPergunta.PermiteFoto, true)
+                        TrueText: |-
+                          ="Permite foto: sim"
+                        FalseText: |-
+                          ="Permite foto: não"
+                        Height: =36
+                        FillPortions: =0
+                        AlignInContainer: =AlignInContainer.Stretch
+                        Font: =nfFonte
+                        Size: =11
+                        TrueFill: =nfCorPrimaria
+                        HandleFill: =Color.White
+                  - tglPeFotoNC:
+                      Control: Classic/Toggle
+                      Properties:
+                        Default: =Coalesce(varEdPergunta.FotoObrigatoriaNC, false)
+                        TrueText: |-
+                          ="Foto obrigatória se não conforme: sim"
+                        FalseText: |-
+                          ="Foto obrigatória se não conforme: não"
+                        Height: =36
+                        FillPortions: =0
+                        AlignInContainer: =AlignInContainer.Stretch
+                        Font: =nfFonte
+                        Size: =11
+                        TrueFill: =nfCorPrimaria
+                        HandleFill: =Color.White
+                  - tglPeAtivo:
+                      Control: Classic/Toggle
+                      Properties:
+                        Default: =Coalesce(varEdPergunta.Ativo, true)
+                        TrueText: |-
+                          ="Ativa: sim"
+                        FalseText: |-
+                          ="Ativa: não"
+                        Height: =36
+                        FillPortions: =0
+                        AlignInContainer: =AlignInContainer.Stretch
+                        Font: =nfFonte
+                        Size: =11
+                        TrueFill: =nfCorPrimaria
+                        HandleFill: =Color.White
+
+                  - btnPeSalvar:
+                      Control: Classic/Button
+                      Properties:
+                        Text: ="Salvar pergunta"
+                        Height: =40
+                        FillPortions: =0
+                        AlignInContainer: =AlignInContainer.Stretch
+                        Font: =nfFonte
+                        Size: =12
+                        Fill: =nfCorPrimaria
+                        Color: =Color.White
+                        HoverFill: =nfCorPrimariaEscura
+                        HoverColor: =Color.White
+                        BorderColor: =nfCorPrimaria
+                        BorderThickness: =1
+                        RadiusTopLeft: =6
+                        RadiusTopRight: =6
+                        RadiusBottomLeft: =6
+                        RadiusBottomRight: =6
+                        Visible: =true
+                        OnSelect: |-
+                          =If(
+                              Len(Trim(txtPeDesc.Text)) < 5,
+                              Notify("Escreva a pergunta.", NotificationType.Error),
+                              IfError(
+                                  Set(varEdPergunta, Patch(Perguntas, varEdPergunta, {
+                                      Title: Trim(txtPeDesc.Text), CategoriaID: ddPeCategoria.Selected.ID, Grupo: Trim(txtPeGrupo.Text),
+                                      Ordem: Value(txtPeOrdem.Text), TextoAjuda: Trim(txtPeAjuda.Text),
+                                      Obrigatoria: tglPeObrig.Value, PermiteFoto: tglPeFoto.Value, FotoObrigatoriaNC: tglPeFotoNC.Value, Ativo: tglPeAtivo.Value
+                                  }));
+                                  Patch(Auditoria, Defaults(Auditoria), {Title: "Pergunta salva", Lista: "Perguntas", ItemID: varEdPergunta.ID, Usuario: nfEmail, DataHora: Now(), Detalhe: varEdPergunta.Title});
+                                  ClearCollect(colPerguntas, Filter(Perguntas, Ativo = true));
+                                  Notify("Pergunta salva. Ela já aparece nos próximos checklists.", NotificationType.Success),
+                                  Notify("Não foi possível salvar: " & FirstError.Message, NotificationType.Error)
+                              )
+                          )
+                  - btnPeRemover:
+                      Control: Classic/Button
+                      Properties:
+                        Text: ="Remover pergunta (desativar)"
+                        Height: =40
+                        FillPortions: =0
+                        AlignInContainer: =AlignInContainer.Stretch
+                        Font: =nfFonte
+                        Size: =12
+                        Fill: =Color.White
+                        Color: =nfCorPrimaria
+                        HoverFill: =nfCorLilas
+                        HoverColor: =nfCorPrimaria
+                        BorderColor: =nfCorPrimaria
+                        BorderThickness: =1
+                        RadiusTopLeft: =6
+                        RadiusTopRight: =6
+                        RadiusBottomLeft: =6
+                        RadiusBottomRight: =6
+                        Visible: =!IsBlank(varEdPergunta.ID) && varEdPergunta.Ativo
+                        OnSelect: |-
+                          =IfError(
+                              Set(varEdPergunta, Patch(Perguntas, varEdPergunta, {Ativo: false}));
+                              Patch(Auditoria, Defaults(Auditoria), {Title: "Pergunta removida", Lista: "Perguntas", ItemID: varEdPergunta.ID, Usuario: nfEmail, DataHora: Now(), Detalhe: varEdPergunta.Title});
+                              ClearCollect(colPerguntas, Filter(Perguntas, Ativo = true));
+                              Notify("Pergunta removida dos próximos checklists. O histórico foi preservado.", NotificationType.Success),
+                              Notify("Não foi possível remover: " & FirstError.Message, NotificationType.Error)
+                          )
+
+                  - btnPerguntasFechar:
+                      Control: Classic/Button
+                      Properties:
+                        Text: ="Fechar"
+                        Height: =40
+                        FillPortions: =0
+                        AlignInContainer: =AlignInContainer.Stretch
+                        Font: =nfFonte
+                        Size: =12
+                        Fill: =Color.White
+                        Color: =nfCorPrimaria
+                        HoverFill: =nfCorLilas
+                        HoverColor: =nfCorPrimaria
+                        BorderColor: =nfCorPrimaria
+                        BorderThickness: =1
+                        RadiusTopLeft: =6
+                        RadiusTopRight: =6
+                        RadiusBottomLeft: =6
+                        RadiusBottomRight: =6
+                        Visible: =!nfTelaLarga
+                        OnSelect: |-
+                          =Set(varFormPerguntasAberto, false)
+
+

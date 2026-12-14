@@ -1,0 +1,294 @@
+# Revisao antes do envio: dados da inspecao, contadores, problemas e "Enviar Checklist".
+Screens:
+  scrRevisao:
+    Properties:
+      Fill: =nfCorFundo
+      OnVisible: =Set(varEnviando, false); Reset(txtObsGerais)
+    Children:
+      - hdrRevisao:
+          Control: CanvasComponent
+          ComponentName: cmpCabecalho
+          Properties:
+            X: =0
+            Y: =0
+            Width: =Parent.Width
+            Height: =64
+            Titulo: ="Revisão do checklist"
+            Subtitulo: =varInspecao.Title
+            NomeUsuario: =nfNomeUsuario
+            FotoUsuario: =varFotoUsuario
+            MostrarVoltar: =true
+            AoVoltar: =Back()
+      - conRevisao:
+          Control: GroupContainer
+          Variant: AutoLayout
+          Properties:
+            X: =0
+            Y: =64
+            Width: =Parent.Width
+            Height: =Parent.Height - 64 - 64
+            LayoutDirection: =LayoutDirection.Vertical
+            LayoutGap: =12
+            PaddingTop: =16
+            PaddingBottom: =16
+            PaddingLeft: =(Parent.Width - nfLargura) / 2
+            PaddingRight: =(Parent.Width - nfLargura) / 2
+            LayoutOverflowY: =LayoutOverflow.Scroll
+            Fill: =nfCorFundo
+          Children:
+            # Dados da inspecao
+            - lblRevDados:
+                Control: Label
+                Properties:
+                  Text: |-
+                    ="Unidade: " & varUnidade.Title & Char(10) &
+                    "Categoria: " & varCategoria.Title & Char(10) &
+                    "Responsável: " & nfNomeUsuario & " (" & nfEmail & ")" & Char(10) &
+                    "Data e horário: " & Text(Now(), "dd/mm/yyyy hh:mm") & Char(10) &
+                    "Período: " & Text(DateValue(nfPeriodoAtual), "dd/mm/yyyy") & If(varCategoria.PeriodicidadeDias > 1, " a " & Text(nfPeriodoFim, "dd/mm/yyyy"), "")
+                  Height: =128
+                  FillPortions: =0
+                  AlignInContainer: =AlignInContainer.Stretch
+                  PaddingLeft: =16
+                  PaddingTop: =12
+                  VerticalAlign: =VerticalAlign.Top
+                  Font: =nfFonte
+                  Size: =12
+                  Color: =nfCorTexto
+                  Fill: =Color.White
+                  BorderColor: =nfCorBorda
+                  BorderThickness: =1
+            # Contadores
+            - conRevContadores:
+                Control: GroupContainer
+                Variant: AutoLayout
+                Properties:
+                  LayoutDirection: =LayoutDirection.Horizontal
+                  LayoutGap: =12
+                  Height: =88
+                  FillPortions: =0
+                  AlignInContainer: =AlignInContainer.Stretch
+                Children:
+                  - cntConformes:
+                      Control: CanvasComponent
+                      ComponentName: cmpContador
+                      Properties:
+                        FillPortions: =1
+                        Height: =88
+                        Rotulo: ="Conformes"
+                        Valor: =nfQtdConformes
+                        Cor: =ColorValue("#2E7D32")
+                  - cntNaoConformes:
+                      Control: CanvasComponent
+                      ComponentName: cmpContador
+                      Properties:
+                        FillPortions: =1
+                        Height: =88
+                        Rotulo: ="Não conformes"
+                        Valor: =nfQtdNaoConformes
+                        Cor: =ColorValue("#C62828")
+                  - cntNaoAplica:
+                      Control: CanvasComponent
+                      ComponentName: cmpContador
+                      Properties:
+                        FillPortions: =1
+                        Height: =88
+                        Rotulo: ="Não se aplica"
+                        Valor: =nfQtdNaoAplica
+                        Cor: =ColorValue("#6E6C6A")
+            - lblRevProblemas:
+                Control: Label
+                Properties:
+                  Text: =If(nfQtdNaoConformes = 0, "Nenhum problema identificado.", "PROBLEMAS IDENTIFICADOS (" & nfQtdNaoConformes & ")")
+                  Height: =32
+                  FillPortions: =0
+                  AlignInContainer: =AlignInContainer.Stretch
+                  VerticalAlign: =VerticalAlign.Bottom
+                  Font: =nfFonte
+                  FontWeight: =FontWeight.Semibold
+                  Size: =11
+                  Color: =If(nfQtdNaoConformes = 0, ColorValue("#2E7D32"), ColorValue("#C62828"))
+            - galRevProblemas:
+                Control: Gallery
+                Variant: Vertical
+                Properties:
+                  Items: =SortByColumns(Filter(colRespostas, Resposta = "Não conforme"), "Ordem", SortOrder.Ascending)
+                  TemplateSize: =92
+                  TemplatePadding: =4
+                  Height: =CountRows(Self.AllItems) * 92 + 4
+                  FillPortions: =0
+                  AlignInContainer: =AlignInContainer.Stretch
+                  ShowScrollbar: =false
+                Children:
+                  - recRevProb:
+                      Control: Rectangle
+                      Properties:
+                        X: =0
+                        Y: =0
+                        Width: =Parent.TemplateWidth
+                        Height: =Parent.TemplateHeight - 4
+                        Fill: =Color.White
+                        BorderColor: =ColorValue("#F3C7C3")
+                        BorderThickness: =1
+                  - recRevProbFaixa:
+                      Control: Rectangle
+                      Properties:
+                        X: =0
+                        Y: =0
+                        Width: =4
+                        Height: =Parent.TemplateHeight - 4
+                        Fill: =ColorValue("#C62828")
+                  - lblRevProbPerg:
+                      Control: Label
+                      Properties:
+                        Text: =ThisItem.Grupo & " · " & ThisItem.PerguntaTexto
+                        X: =16
+                        Y: =6
+                        Width: =Parent.TemplateWidth - 32
+                        Height: =26
+                        Font: =nfFonte
+                        FontWeight: =FontWeight.Semibold
+                        Size: =11
+                        Color: =nfCorTexto
+                  - lblRevProbObs:
+                      Control: Label
+                      Properties:
+                        Text: =ThisItem.Observacao
+                        X: =16
+                        Y: =32
+                        Width: =Parent.TemplateWidth - 32
+                        Height: =32
+                        VerticalAlign: =VerticalAlign.Top
+                        Font: =nfFonte
+                        Size: =11
+                        Color: =nfCorTextoSec
+                  - lblRevProbFotos:
+                      Control: Label
+                      Properties:
+                        Text: |-
+                          =With({n: ThisItem.FotosSalvas + CountRows(Filter(colFotos, PerguntaID = ThisItem.PerguntaID && !Enviada))}, If(n = 0, "Sem foto", n & " foto(s) de evidência"))
+                        X: =16
+                        Y: =64
+                        Width: =Parent.TemplateWidth - 32
+                        Height: =20
+                        Font: =nfFonte
+                        Size: =10
+                        Color: =nfCorPrimaria
+            - lblRevObs:
+                Control: Label
+                Properties:
+                  Text: ="Observações gerais (opcional)"
+                  Height: =28
+                  FillPortions: =0
+                  AlignInContainer: =AlignInContainer.Stretch
+                  VerticalAlign: =VerticalAlign.Bottom
+                  Font: =nfFonte
+                  Size: =11
+                  Color: =nfCorTextoSec
+            - txtObsGerais:
+                Control: Classic/TextInput
+                Properties:
+                  Default: =Coalesce(varInspecao.ObservacoesGerais, "")
+                  Mode: =TextMode.MultiLine
+                  Height: =80
+                  FillPortions: =0
+                  AlignInContainer: =AlignInContainer.Stretch
+                  Font: =nfFonte
+                  Size: =11
+                  BorderColor: =ColorValue("#C8C6C4")
+                  FocusedBorderColor: =nfCorPrimaria
+      - recRevRodape:
+          Control: Rectangle
+          Properties:
+            X: =0
+            Y: =Parent.Height - 64
+            Width: =Parent.Width
+            Height: =64
+            Fill: =Color.White
+            BorderColor: =nfCorBorda
+            BorderThickness: =1
+      - btnRevVoltar:
+          Control: Classic/Button
+          Properties:
+            Text: ="Voltar e editar"
+            X: =(Parent.Width - nfLargura) / 2
+            Y: =Parent.Height - 52
+            Width: =150
+            Height: =40
+            Font: =nfFonte
+            Size: =12
+            Fill: =Color.White
+            Color: =nfCorPrimaria
+            HoverFill: =nfCorLilas
+            HoverColor: =nfCorPrimaria
+            BorderColor: =nfCorPrimaria
+            BorderThickness: =1
+            RadiusTopLeft: =6
+            RadiusTopRight: =6
+            RadiusBottomLeft: =6
+            RadiusBottomRight: =6
+            OnSelect: |-
+              =IfError(Patch(Inspecoes, varInspecao, {ObservacoesGerais: txtObsGerais.Text}), false); Back()
+      - btnEnviar:
+          Control: Classic/Button
+          Properties:
+            Text: =If(varEnviando, "Enviando...", "Enviar Checklist")
+            X: =(Parent.Width + nfLargura) / 2 - Self.Width
+            Y: =Parent.Height - 52
+            Width: =190
+            Height: =40
+            Font: =nfFonte
+            FontWeight: =FontWeight.Semibold
+            Size: =12
+            Fill: =nfCorPrimaria
+            Color: =Color.White
+            HoverFill: =nfCorPrimariaEscura
+            RadiusTopLeft: =6
+            RadiusTopRight: =6
+            RadiusBottomLeft: =6
+            RadiusBottomRight: =6
+            DisplayMode: =If(varEnviando || !nfChecklistValido || IsBlank(varInspecao), DisplayMode.Disabled, DisplayMode.Edit)
+            OnSelect: |-
+              =Set(varEnviando, true);
+              Set(varErroEnvio, false);
+              IfError(
+                  // Confere se todas as respostas estao gravadas
+                  ClearCollect(colRespSalvas, Filter(Respostas, InspecaoID = varInspecao.ID));
+                  If(
+                      CountRows(colRespSalvas) < nfQtdRespondidas,
+                      Error({Kind: ErrorKind.Custom, Message: "Há respostas que ainda não foram salvas. Volte e salve o rascunho."})
+                  );
+                  // Uma ocorrencia por nao conformidade (chave unica = ID da resposta)
+                  ForAll(
+                      Filter(colRespSalvas, Resposta.Value = "Não conforme") As s,
+                      If(
+                          IsBlank(LookUp(Ocorrencias, Title = Text(s.ID))),
+                          Patch(Ocorrencias, Defaults(Ocorrencias), {
+                              Title: Text(s.ID),
+                              InspecaoID: varInspecao.ID, RespostaID: s.ID,
+                              UnidadeID: varUnidade.ID, UnidadeNome: varUnidade.Title,
+                              CategoriaID: varCategoria.ID, CategoriaNome: varCategoria.Title,
+                              PerguntaTexto: s.PerguntaTexto, Descricao: s.Observacao,
+                              Responsavel: Lower(Trim(Coalesce(First(Split(varUnidade.EmailsResponsaveis, ";")).Value, LookUp(colConfig, Title = "EmailTimeServicos").Valor, ""))),
+                              AbertaPor: nfEmail,
+                              DataAbertura: Now(),
+                              PrazoPrevisto: DateAdd(Today(), nfPrazoOcorrencia, TimeUnit.Days),
+                              Status: {Value: "Aberta"}
+                          })
+                      )
+                  );
+                  // Ultimo passo: muda o status. So aqui a inspecao passa a contar como enviada.
+                  Set(varInspecao, Patch(Inspecoes, varInspecao, {
+                      Status: {Value: If(nfQtdNaoConformes > 0, "Com problema", "Concluído")},
+                      DataEnvio: Now(),
+                      Periodo: nfPeriodoAtual,
+                      ResponsavelEmail: nfEmail, ResponsavelNome: nfNomeUsuario,
+                      QtdConformes: nfQtdConformes, QtdNaoConformes: nfQtdNaoConformes, QtdNaoAplica: nfQtdNaoAplica,
+                      ObservacoesGerais: txtObsGerais.Text,
+                      NotificacaoEnviada: false
+                  })),
+                  Set(varErroEnvio, true);
+                  Notify("O checklist não foi enviado: " & FirstError.Message, NotificationType.Error)
+              );
+              Set(varEnviando, false);
+              If(!varErroEnvio, Navigate(scrEnviado, ScreenTransition.Cover))

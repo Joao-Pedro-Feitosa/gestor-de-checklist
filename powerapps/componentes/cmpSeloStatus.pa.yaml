@@ -1,0 +1,32 @@
+# Selo colorido de status. Entrada: Status (texto).
+# Cores: Concluido verde, Com problema vermelho, Pendente cinza, Em andamento amarelo.
+ComponentDefinitions:
+  cmpSeloStatus:
+    DefinitionType: CanvasComponent
+    CustomProperties:
+      Status:
+        PropertyKind: Input
+        DataType: Text
+        Default: ="Pendente"
+    Properties:
+      Width: =124
+      Height: =26
+    Children:
+      - lblSelo:
+          Control: Label
+          Properties:
+            Text: =cmpSeloStatus.Status
+            X: =0
+            Y: =0
+            Width: =Parent.Width
+            Height: =Parent.Height
+            Align: =Align.Center
+            Font: =Font.'Segoe UI'
+            FontWeight: =FontWeight.Semibold
+            Size: =10
+            Color: =Switch(cmpSeloStatus.Status, "Concluído", ColorValue("#2E7D32"), "Resolvida", ColorValue("#2E7D32"), "Com problema", ColorValue("#C62828"), "Aberta", ColorValue("#C62828"), "Em andamento", ColorValue("#8A6100"), ColorValue("#6E6C6A"))
+            Fill: =Switch(cmpSeloStatus.Status, "Concluído", ColorValue("#E8F5E9"), "Resolvida", ColorValue("#E8F5E9"), "Com problema", ColorValue("#FDECEA"), "Aberta", ColorValue("#FDECEA"), "Em andamento", ColorValue("#FFF4CE"), ColorValue("#EDEBE9"))
+            RadiusTopLeft: =13
+            RadiusTopRight: =13
+            RadiusBottomLeft: =13
+            RadiusBottomRight: =13
