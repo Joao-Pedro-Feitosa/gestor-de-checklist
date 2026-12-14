@@ -1,0 +1,244 @@
+# Historico: filtros por unidade, categoria, responsavel, periodo e status (todos delegaveis ao SharePoint).
+Screens:
+  scrHistorico:
+    Properties:
+      Fill: =nfCorFundo
+      OnVisible: |-
+        =If(IsBlank(varHistDe), Set(varHistDe, DateAdd(Today(), -nfDiasHistorico, TimeUnit.Days)); Set(varHistAte, Today()))
+    Children:
+      - hdrHistorico:
+          Control: CanvasComponent
+          ComponentName: cmpCabecalho
+          Properties:
+            X: =0
+            Y: =0
+            Width: =Parent.Width
+            Height: =64
+            Titulo: ="Histórico"
+            Subtitulo: ="Inspeções realizadas"
+            NomeUsuario: =nfNomeUsuario
+            FotoUsuario: =varFotoUsuario
+            MostrarVoltar: =true
+            AoVoltar: =Navigate(scrInicio, ScreenTransition.UnCover)
+      # Filtros (quebram em duas linhas em telas estreitas)
+      - conHistFiltros:
+          Control: GroupContainer
+          Variant: AutoLayout
+          Properties:
+            X: =(Parent.Width - nfLargura) / 2
+            Y: =72
+            Width: =nfLargura
+            Height: =If(nfTelaLarga, 64, 184)
+            LayoutDirection: =LayoutDirection.Horizontal
+            LayoutWrap: =true
+            LayoutGap: =8
+            PaddingTop: =4
+            LayoutAlignItems: =LayoutAlignItems.End
+          Children:
+            - ddHistUnidade:
+                Control: Classic/DropDown
+                Properties:
+                  Items: |-
+                    =Ungroup(Table({Itens: Table({Nome: "Todas as unidades", ID: 0})}, {Itens: ForAll(colUnidades, {Nome: Title, ID: ID})}), Itens)
+                  Value: =Nome
+                  Width: =If(nfTelaLarga, 170, (nfLargura - 8) / 2)
+                  Height: =40
+                  Font: =nfFonte
+                  Size: =11
+                  ChevronBackground: =nfCorPrimaria
+                  SelectionFill: =nfCorPrimaria
+            - ddHistCategoria:
+                Control: Classic/DropDown
+                Properties:
+                  Items: |-
+                    =Ungroup(Table({Itens: Table({Nome: "Todas as categorias", ID: 0})}, {Itens: ForAll(colCategorias, {Nome: Title, ID: ID})}), Itens)
+                  Value: =Nome
+                  Width: =If(nfTelaLarga, 180, (nfLargura - 8) / 2)
+                  Height: =40
+                  Font: =nfFonte
+                  Size: =11
+                  ChevronBackground: =nfCorPrimaria
+                  SelectionFill: =nfCorPrimaria
+            - ddHistStatus:
+                Control: Classic/DropDown
+                Properties:
+                  Items: =["Todos os status", "Em andamento", "Concluído", "Com problema", "Cancelada"]
+                  Width: =If(nfTelaLarga, 150, (nfLargura - 8) / 2)
+                  Height: =40
+                  Font: =nfFonte
+                  Size: =11
+                  ChevronBackground: =nfCorPrimaria
+                  SelectionFill: =nfCorPrimaria
+            - txtHistResp:
+                Control: Classic/TextInput
+                Properties:
+                  Default: =""
+                  HintText: ="Responsável"
+                  Width: =If(nfTelaLarga, 150, (nfLargura - 8) / 2)
+                  Height: =40
+                  Font: =nfFonte
+                  Size: =11
+                  DelayOutput: =true
+                  BorderColor: =ColorValue("#C8C6C4")
+                  FocusedBorderColor: =nfCorPrimaria
+            - dpHistDe:
+                Control: Classic/DatePicker
+                Properties:
+                  DefaultDate: =varHistDe
+                  Format: ="dd/mm/yyyy"
+                  Width: =If(nfTelaLarga, 140, (nfLargura - 8) / 2)
+                  Height: =40
+                  Font: =nfFonte
+                  Size: =11
+                  IconBackground: =nfCorPrimaria
+                  OnChange: =Set(varHistDe, Self.SelectedDate)
+            - dpHistAte:
+                Control: Classic/DatePicker
+                Properties:
+                  DefaultDate: =varHistAte
+                  Format: ="dd/mm/yyyy"
+                  Width: =If(nfTelaLarga, 140, (nfLargura - 8) / 2)
+                  Height: =40
+                  Font: =nfFonte
+                  Size: =11
+                  IconBackground: =nfCorPrimaria
+                  OnChange: =Set(varHistAte, Self.SelectedDate)
+      - galHistorico:
+          Control: Gallery
+          Variant: Vertical
+          Properties:
+            Items: |-
+              =SortByColumns(
+                  Filter(
+                      Inspecoes,
+                      (ddHistUnidade.Selected.ID = 0 || UnidadeID = ddHistUnidade.Selected.ID) &&
+                      (ddHistCategoria.Selected.ID = 0 || CategoriaID = ddHistCategoria.Selected.ID) &&
+                      (ddHistStatus.Selected.Value = "Todos os status" || Status.Value = ddHistStatus.Selected.Value) &&
+                      (IsBlank(txtHistResp.Text) || StartsWith(ResponsavelNome, txtHistResp.Text)) &&
+                      DataInicio >= varHistDe &&
+                      DataInicio < DateAdd(varHistAte, 1, TimeUnit.Days)
+                  ),
+                  "DataInicio", SortOrder.Descending
+              )
+            X: =conHistFiltros.X
+            Y: =conHistFiltros.Y + conHistFiltros.Height + 8
+            Width: =nfLargura
+            Height: =Parent.Height - Self.Y - 8
+            TemplateSize: =96
+            TemplatePadding: =4
+            ShowScrollbar: =true
+            OnSelect: =Set(varInspSelecionada, ThisItem); Navigate(scrDetalhe, ScreenTransition.Cover)
+          Children:
+            - btnHistFundo:
+                Control: Classic/Button
+                Properties:
+                  Text: =""
+                  X: =0
+                  Y: =0
+                  Width: =Parent.TemplateWidth
+                  Height: =Parent.TemplateHeight - 4
+                  Fill: =Color.White
+                  HoverFill: =ColorValue("#FBF7FB")
+                  PressedFill: =nfCorLilas
+                  BorderColor: =nfCorBorda
+                  HoverBorderColor: =nfCorPrimaria
+                  BorderThickness: =1
+                  RadiusTopLeft: =nfRaio
+                  RadiusTopRight: =nfRaio
+                  RadiusBottomLeft: =nfRaio
+                  RadiusBottomRight: =nfRaio
+                  OnSelect: =Select(Parent)
+            - lblHistTitulo:
+                Control: Label
+                Properties:
+                  Text: =ThisItem.UnidadeNome & "  ·  " & ThisItem.CategoriaNome
+                  X: =16
+                  Y: =8
+                  Width: =Parent.TemplateWidth - 180
+                  Height: =26
+                  Font: =nfFonte
+                  FontWeight: =FontWeight.Semibold
+                  Size: =12
+                  Color: =nfCorTexto
+                  DisplayMode: =DisplayMode.View
+            - lblHistInfo:
+                Control: Label
+                Properties:
+                  Text: =ThisItem.Title & "  ·  " & ThisItem.ResponsavelNome & "  ·  " & Text(Coalesce(ThisItem.DataEnvio, ThisItem.DataInicio), "dd/mm/yyyy hh:mm")
+                  X: =16
+                  Y: =34
+                  Width: =Parent.TemplateWidth - 60
+                  Height: =22
+                  Font: =nfFonte
+                  Size: =10
+                  Color: =nfCorTextoSec
+                  DisplayMode: =DisplayMode.View
+            - lblHistProblemas:
+                Control: Label
+                Properties:
+                  Text: =If(ThisItem.Status.Value = "Em andamento", "Rascunho não enviado", If(ThisItem.QtdNaoConformes = 0, "Nenhum problema", ThisItem.QtdNaoConformes & " problema(s) encontrado(s)"))
+                  X: =16
+                  Y: =58
+                  Width: =Parent.TemplateWidth - 200
+                  Height: =22
+                  Font: =nfFonte
+                  Size: =10
+                  FontWeight: =If(ThisItem.QtdNaoConformes > 0, FontWeight.Semibold, FontWeight.Normal)
+                  Color: =If(ThisItem.QtdNaoConformes > 0, ColorValue("#C62828"), nfCorTextoSec)
+                  DisplayMode: =DisplayMode.View
+            - selHistStatus:
+                Control: CanvasComponent
+                ComponentName: cmpSeloStatus
+                Properties:
+                  X: =Parent.TemplateWidth - Self.Width - 40
+                  Y: =10
+                  Width: =112
+                  Height: =24
+                  Status: =ThisItem.Status.Value
+            - btnHistContinuar:
+                Control: Classic/Button
+                Properties:
+                  Text: ="Continuar"
+                  X: =Parent.TemplateWidth - Self.Width - 40
+                  Y: =50
+                  Width: =112
+                  Height: =32
+                  Font: =nfFonte
+                  Size: =11
+                  Fill: =nfCorPrimaria
+                  Color: =Color.White
+                  HoverFill: =nfCorPrimariaEscura
+                  RadiusTopLeft: =6
+                  RadiusTopRight: =6
+                  RadiusBottomLeft: =6
+                  RadiusBottomRight: =6
+                  Visible: =ThisItem.Status.Value = "Em andamento" && Lower(ThisItem.ResponsavelEmail) = nfEmail
+                  OnSelect: |-
+                    =Set(varCategoria, LookUp(colCategorias, ID = ThisItem.CategoriaID));
+                    Set(varUnidade, LookUp(colUnidades, ID = ThisItem.UnidadeID));
+                    Set(varInspecao, LookUp(Inspecoes, ID = ThisItem.ID));
+                    Set(varPrepararChecklist, true);
+                    Navigate(scrChecklist, ScreenTransition.Cover)
+            - icoHistSeta:
+                Control: Classic/Icon
+                Properties:
+                  Icon: =Icon.ChevronRight
+                  X: =Parent.TemplateWidth - 32
+                  Y: =(Parent.TemplateHeight - Self.Height) / 2
+                  Width: =20
+                  Height: =20
+                  Color: =nfCorPrimaria
+                  DisplayMode: =DisplayMode.View
+      - lblHistVazio:
+          Control: Label
+          Properties:
+            Text: ="Nenhuma inspeção encontrada com esses filtros."
+            X: =galHistorico.X
+            Y: =galHistorico.Y + 16
+            Width: =nfLargura
+            Height: =32
+            Align: =Align.Center
+            Font: =nfFonte
+            Size: =12
+            Color: =nfCorTextoSec
+            Visible: =IsEmpty(galHistorico.AllItems)

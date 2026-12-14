@@ -1,0 +1,118 @@
+# Confirmacao de envio.
+Screens:
+  scrEnviado:
+    Properties:
+      Fill: =nfCorFundo
+    Children:
+      - hdrEnviado:
+          Control: CanvasComponent
+          ComponentName: cmpCabecalho
+          Properties:
+            X: =0
+            Y: =0
+            Width: =Parent.Width
+            Height: =64
+            Titulo: ="Checklist"
+            NomeUsuario: =nfNomeUsuario
+            FotoUsuario: =varFotoUsuario
+            MostrarVoltar: =false
+      - recEnvCartao:
+          Control: Rectangle
+          Properties:
+            Width: =Min(480, Parent.Width - 32)
+            Height: =380
+            X: =(Parent.Width - Self.Width) / 2
+            Y: =96
+            Fill: =Color.White
+            BorderColor: =nfCorBorda
+            BorderThickness: =1
+            RadiusTopLeft: =12
+            RadiusTopRight: =12
+            RadiusBottomLeft: =12
+            RadiusBottomRight: =12
+      - icoEnvOk:
+          Control: Classic/Icon
+          Properties:
+            Icon: =If(varInspecao.Status.Value = "Concluído", Icon.CheckBadge, Icon.Warning)
+            Width: =64
+            Height: =64
+            X: =(Parent.Width - Self.Width) / 2
+            Y: =124
+            Color: =If(varInspecao.Status.Value = "Concluído", ColorValue("#2E7D32"), ColorValue("#C62828"))
+      - lblEnvTitulo:
+          Control: Label
+          Properties:
+            Text: ="Checklist enviado"
+            Width: =recEnvCartao.Width - 48
+            Height: =36
+            X: =(Parent.Width - Self.Width) / 2
+            Y: =200
+            Align: =Align.Center
+            Font: =nfFonte
+            FontWeight: =FontWeight.Semibold
+            Size: =18
+            Color: =nfCorTexto
+      - lblEnvResumo:
+          Control: Label
+          Properties:
+            Text: |-
+              =varInspecao.Title & "  ·  " & varUnidade.Title & "  ·  " & varCategoria.Title & Char(10) &
+              Text(varInspecao.DataEnvio, "dd/mm/yyyy hh:mm") & Char(10) & Char(10) &
+              If(varInspecao.QtdNaoConformes = 0, "Nenhum problema encontrado.", varInspecao.QtdNaoConformes & " problema(s) registrado(s) como ocorrência. O Time de Serviços foi avisado.")
+            Width: =recEnvCartao.Width - 48
+            Height: =100
+            X: =(Parent.Width - Self.Width) / 2
+            Y: =240
+            Align: =Align.Center
+            VerticalAlign: =VerticalAlign.Top
+            Font: =nfFonte
+            Size: =12
+            Color: =nfCorTextoSec
+      - selEnvStatus:
+          Control: CanvasComponent
+          ComponentName: cmpSeloStatus
+          Properties:
+            Width: =124
+            Height: =26
+            X: =(Parent.Width - Self.Width) / 2
+            Y: =344
+            Status: =varInspecao.Status.Value
+      - btnEnvInicio:
+          Control: Classic/Button
+          Properties:
+            Text: ="Voltar ao início"
+            Width: =(recEnvCartao.Width - 60) / 2
+            Height: =40
+            X: =recEnvCartao.X + 24
+            Y: =412
+            Font: =nfFonte
+            Size: =12
+            Fill: =nfCorPrimaria
+            Color: =Color.White
+            HoverFill: =nfCorPrimariaEscura
+            RadiusTopLeft: =6
+            RadiusTopRight: =6
+            RadiusBottomLeft: =6
+            RadiusBottomRight: =6
+            OnSelect: =Clear(colRespostas); Clear(colFotos); Navigate(scrInicio, ScreenTransition.UnCover)
+      - btnEnvHistorico:
+          Control: Classic/Button
+          Properties:
+            Text: ="Ver no histórico"
+            Width: =btnEnvInicio.Width
+            Height: =40
+            X: =btnEnvInicio.X + btnEnvInicio.Width + 12
+            Y: =412
+            Font: =nfFonte
+            Size: =12
+            Fill: =Color.White
+            Color: =nfCorPrimaria
+            HoverFill: =nfCorLilas
+            HoverColor: =nfCorPrimaria
+            BorderColor: =nfCorPrimaria
+            BorderThickness: =1
+            RadiusTopLeft: =6
+            RadiusTopRight: =6
+            RadiusBottomLeft: =6
+            RadiusBottomRight: =6
+            OnSelect: =Set(varInspSelecionada, varInspecao); Navigate(scrDetalhe, ScreenTransition.Cover)
